@@ -1,6 +1,12 @@
-import { PlaybackError, type PlaybackPool, type PlaybackService } from "./playback.js";
 import type { BotApiClient } from "./api-client.js";
-
+import { PlaybackError, type PlaybackPool, type PlaybackService } from "./playback.js";
+import {
+  addTracksToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  removeTracksFromPlaylist,
+  listPlaylists,
+} from "./library-commands.js";
 export const helpSelectors = ["kb", "kevbot", "kev-bot"] as const;
 export const greetingTypes: Readonly<Record<string, "track" | "playlist">> = {
   file: "track",
@@ -78,15 +84,23 @@ function pool(tokens: string[]): ParsedArgs {
     throw new UsageError("Only ranked/history sources accept a length from 1 through 100.");
   return { tokens, pool: selected, ...(bounded ? { limit: Number(tokens[1] ?? 25) } : {}) };
 }
-const membership = (playlistFirst: boolean) => (tokens: string[]) => {
-  count(tokens, 2, 100);
-  if (playlistFirst) {
-    playlist(tokens.slice(0, 1));
-    tokens.slice(1).forEach((item) => name(item, 15));
-  } else {
-    name(tokens[0], 15);
-    tokens.slice(1).forEach((item) => playlist([item]));
+const playlistCommand = (tokens: string[]): ParsedArgs => {
+  const [action, ...args] = tokens;
+  if (action === "list") {
+    count(args, 0);
+    return { tokens };
   }
+  if (action === "new") playlist(args);
+  else if (action === "delete") {
+    count(args, 1, 2);
+    playlist(args.slice(0, 1));
+    if (args[1] !== undefined && args[1] !== "--confirm")
+      throw new UsageError("Use --confirm to delete a populated playlist.");
+  } else if (action === "add" || action === "remove") {
+    count(args, 2, 100);
+    playlist(args.slice(0, 1));
+    args.slice(1).forEach((item) => name(item, 15));
+  } else throw new UsageError("Use playlist!new, delete, add, remove, or list.");
   return { tokens };
 };
 const pending = (
@@ -201,39 +215,43 @@ export const commands: readonly CommandDefinition[] = [
   pending("setfarewell", "setfarewell!clip", "Set your farewell (strictly below 4 seconds).", 162, track),
   pending("getfarewell", "getfarewell!", "Show your farewell.", 162, empty),
   pending("delfarewell", "delfarewell!", "Clear your farewell.", 162, empty),
-  pending("newcategory", "newcategory!name", "Create a playlist (legacy command alias).", 161, playlist),
-  pending("delcategory", "delcategory!name", "Delete an empty playlist with API permission checks.", 161, playlist),
-  pending("addtocat", "addtocat!playlist track [track ...]", "Add tracks to one playlist.", 161, membership(true)),
-  pending(
-    "delfromcat",
-    "delfromcat!playlist track [track ...]",
-    "Remove tracks with API permission checks.",
-    161,
-    membership(true),
-  ),
-  pending(
-    "addcatsto",
-    "addcatsto!track playlist [playlist ...]",
-    "Add one track to playlists.",
-    161,
-    membership(false),
-  ),
-  pending(
-    "delcatsfrom",
-    "delcatsfrom!track playlist [playlist ...]",
-    "Remove a track from playlists with API permission checks.",
-    161,
-    membership(false),
-  ),
+  {
+    name: "playlist",
+    usage: "playlist!new|delete|add|remove|list ...",
+    description: "Manage playlists. Delete populated playlists with --confirm.",
+    guildOnly: false,
+    validate: playlistCommand,
+    execute: (context) => {
+      const [action, ...tokens] = context.args.tokens;
+      const selected = { ...context, args: { ...context.args, tokens } };
+      switch (action) {
+        case "new":
+          return createPlaylist(selected);
+        case "delete":
+          return deletePlaylist(selected);
+        case "add":
+          return addTracksToPlaylist(selected);
+        case "remove":
+          return removeTracksFromPlaylist(selected);
+        case "list":
+          return listPlaylists(selected);
+        default:
+          throw new UsageError("Unknown playlist action.");
+      }
+    },
+  },
 ];
 export const commandRegistry: ReadonlyMap<string, CommandDefinition> = new Map(
   commands.map((command) => [command.name, command]),
 );
 
 export function renderHelp(prefix: string): string {
+  const implemented = commands.filter((command) => command.execute).map((command) => command.name);
+  const pending = commands.filter((command) => !command.execute).map((command) => command.name);
   return [
     `KevBot command foundation — ${prefix}<command>!<arguments>`,
-    "Playback commands are implemented; other registered commands are pending follow-up work.",
+    `Implemented: ${implemented.join(", ")}.`,
+    `Still pending: ${pending.join(", ")}.`,
     ...commands.map(
       (command) =>
         `${command.name} — ${command.execute ? "implemented" : `not implemented (#${command.followup})`}${command.guildOnly ? "; guild only" : "; DM or guild"}\n${prefix}${command.usage}\n${command.description}`,
@@ -241,7 +259,7 @@ export function renderHelp(prefix: string): string {
     "Special sources use source:all_tracks, source:most_played, source:my_uploads, source:play_history, or source:upload_history.",
     "Select a playlist by name or playlist:<name>; names are never reserved for special sources.",
     "Ranked/history defaults are 25, maximum 100. Tracks and playlists named allcats or all are ordinary names.",
-    "Greeting types: file/audio/clip/audioclip or playlist. Other registered commands are pending follow-up work.",
+    "Greeting types: file/audio/clip/audioclip or playlist.",
   ].join("\n\n");
 }
 

@@ -35,10 +35,9 @@ An ordinary website access token cannot opt into delegation with a header/body.
 - Authenticated actors may create playlists and add existing, nondeleted tracks
   to any active playlist. Membership records retain the adding actor.
 - Only the playlist creator or configured master may remove members or soft-delete
-  an empty playlist. Deletion returns 409 while any membership remains, including
-  a soft-deleted track; explicitly remove that membership first. Membership writes
-  and deletion lock the playlist row so concurrent adds cannot create a deleted,
-  nonempty playlist. Adding/removing members of deleted playlists returns 404.
+  a playlist. Deletion preserves memberships and tracks for restoration. Clients
+  may pass `require_empty=true` to atomically reject populated playlists with 409.
+  Adding/removing members of deleted playlists returns 404.
 - Configure the optional API `MASTER_DISCORD_ID` to an exact 17–20 digit snowflake
   string. The API compares it with the resolved database identity, not a client
   claim. Unset disables the override. Guild administrator roles are irrelevant.
@@ -61,8 +60,8 @@ An ordinary website access token cannot opt into delegation with a header/body.
   pipeline in #151; do not interpret this actor PR as retroactively deleting
   existing 15-second tracks. Bot playback still needs the accepted selection-time checks.
 
-These are intentional API policy changes from permissive deleted-reference writes
-and nonempty playlist deletion. No bot gateway, playback or production deployment
+These are intentional API policy changes from permissive deleted-reference writes.
+No bot gateway, playback or production deployment
 is introduced here. API pool/history/reporting endpoints are the separate #158 step.
 
 ## Verification
