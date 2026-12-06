@@ -297,7 +297,7 @@ export function renderHelp(prefix: string, postfix = ""): string {
   const implemented = commands.filter((command) => command.execute).map((command) => command.name);
   const pending = commands.filter((command) => !command.execute).map((command) => command.name);
   return [
-    `KevBot command foundation — ${prefix}<command>!<arguments>`,
+    `KevBot command foundation — ${prefix}<command>${postfix}!<arguments>`,
     `Implemented: ${implemented.join(", ")}.`,
     `Still pending: ${pending.join(", ")}.`,
     ...commands.map(
