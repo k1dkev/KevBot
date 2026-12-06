@@ -77,3 +77,8 @@ Voice playback uses the API's bounded audio stream and reports playback only
 after Discord's audio player reaches `Playing`. The voice adapter checks bot
 Connect/Speak permissions, allows one active playback per guild, bounds
 connection/start/finish waits, and disconnects on completion or failure.
+
+Automatic greetings play when a human joins voice from a disconnected state;
+farewells play when a human disconnects. Channel moves do not trigger either.
+Playlist farewells select active tracks shorter than four seconds. Events are
+skipped while playback is busy; overlapping playback is a separate release task.
