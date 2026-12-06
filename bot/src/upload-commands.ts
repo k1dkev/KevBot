@@ -1,19 +1,13 @@
 import { z } from "zod";
-import { ApiClientError, apiUserMessage, type BotApiClient } from "./api-client.js";
+import { ApiClientError, type BotApiClient } from "./api-client.js";
 import type { ParsedArgs } from "./commands.js";
 import type { CommandAttachment } from "./replies.js";
 
 const MAX_UPLOAD_BYTES = 3_000_000;
 const trackSchema = z.object({ id: z.number().int().positive(), name: z.string(), duration: z.number() }).passthrough();
-const playlistSchema = z
-  .object({ id: z.number().int().positive(), name: z.string(), deleted_at: z.string().nullable() })
-  .passthrough();
-const addTracksSchema = z
-  .object({ playlist_id: z.number().int().positive(), added_track_ids: z.array(z.number().int()) })
-  .passthrough();
-
 type UploadContext = {
   args: ParsedArgs;
+  prefix?: string;
   authorDiscordId: string;
   attachments?: readonly CommandAttachment[];
   api: BotApiClient;
@@ -90,31 +84,9 @@ export async function downloadDiscordAttachment(
   }
 }
 
-async function findPlaylist(api: BotApiClient, actor: string, name: string) {
-  const playlists = await api.request(actor, "/v1/playlists", {
-    query: { name },
-    schema: z.array(playlistSchema),
-  });
-  return playlists.find((playlist) => playlist.name === name && playlist.deleted_at === null);
-}
-
-async function mapLimited<T, R>(values: T[], concurrency: number, run: (value: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(values.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(concurrency, values.length) }, async () => {
-    for (;;) {
-      const index = next++;
-      if (index >= values.length) return;
-      results[index] = await run(values[index]!);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
-
-function attachmentName(attachment: CommandAttachment | undefined): string {
+function attachmentName(attachment: CommandAttachment | undefined, explicitName?: string): string {
   if (!attachment?.name || !attachment.name.toLowerCase().endsWith(".mp3")) throw new AttachmentError("invalid");
-  const name = attachment.name.slice(0, -4);
+  const name = explicitName ?? attachment.name.slice(0, -4);
   if (!/^[a-z0-9]{1,15}$/.test(name)) throw new AttachmentError("invalid");
   return name;
 }
@@ -126,12 +98,8 @@ function attachmentMessage(error: AttachmentError): string {
     case "download_failed":
       return "The attachment could not be downloaded from Discord. Try again later.";
     default:
-      return "Attach an MP3 named with 1–15 lowercase letters or digits.";
+      return "Attach an MP3 file with a valid track name, or use upload!name <track>.";
   }
-}
-
-function playlistFailure(error: unknown) {
-  return error instanceof ApiClientError ? apiUserMessage(error) : "The playlist update failed.";
 }
 
 export async function uploadTrack(context: UploadContext, fetcher: typeof fetch = fetch): Promise<string> {
@@ -140,7 +108,7 @@ export async function uploadTrack(context: UploadContext, fetcher: typeof fetch 
 
   let name: string;
   try {
-    name = attachmentName(attachment);
+    name = attachmentName(attachment, context.args.tokens[1]);
   } catch (error) {
     if (error instanceof AttachmentError) return attachmentMessage(error);
     throw error;
@@ -148,14 +116,6 @@ export async function uploadTrack(context: UploadContext, fetcher: typeof fetch 
   if (!Number.isSafeInteger(attachment.size) || attachment.size <= 0)
     return "The first attachment is empty or invalid.";
   if (attachment.size > MAX_UPLOAD_BYTES) return attachmentMessage(new AttachmentError("too_large"));
-
-  const playlistNames = [...new Set(context.args.tokens)];
-  const playlists = await mapLimited(playlistNames, 6, async (playlistName) => ({
-    name: playlistName,
-    playlist: await findPlaylist(context.api, context.authorDiscordId, playlistName),
-  }));
-  const missing = playlists.filter((item) => !item.playlist).map((item) => item.name);
-  if (missing.length) return `Upload canceled. Playlist not found: ${missing.join(", ")}.`;
 
   let bytes: Uint8Array;
   try {
@@ -184,26 +144,5 @@ export async function uploadTrack(context: UploadContext, fetcher: typeof fetch 
     throw error;
   }
 
-  const results = await mapLimited(playlists, 6, async ({ name: playlistName, playlist }) => {
-    try {
-      const result = await context.api.request(context.authorDiscordId, `/v1/playlists/${playlist!.id}/tracks`, {
-        method: "POST",
-        json: { track_ids: [track.id] },
-        schema: addTracksSchema,
-      });
-      return {
-        name: playlistName,
-        status: result.added_track_ids.includes(track.id) ? "added" : "already present",
-      };
-    } catch (error) {
-      return { name: playlistName, status: playlistFailure(error) };
-    }
-  });
-
-  const lines = [`Uploaded clip '${track.name}' (${track.duration.toFixed(2)}s).`];
-  const added = results.filter((item) => item.status === "added").map((item) => item.name);
-  if (added.length) lines.push(`Added to playlists: ${added.join(", ")}.`);
-  for (const result of results.filter((item) => item.status !== "added"))
-    lines.push(`Upload succeeded, but '${result.name}' was not updated: ${result.status}`);
-  return lines.join("\n");
+  return `Uploaded clip '${track.name}' (${track.duration.toFixed(2)}s). To add it to a playlist, use ${context.prefix ?? ""}playlist!add <playlist> ${track.name}.`;
 }

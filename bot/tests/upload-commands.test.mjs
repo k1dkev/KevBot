@@ -11,7 +11,6 @@ const attachment = (name = "sample.mp3", url = "https://cdn.discordapp.com/attac
   url,
   size,
 });
-const playlist = (id, name) => ({ id, name, deleted_at: null });
 const track = { id: 19, name: "sample", duration: 2.75 };
 
 function context({ tokens = [], attachments = [], request = async () => undefined } = {}) {
@@ -48,91 +47,53 @@ test("upload validates the first MP3 attachment, its name, and size before API o
   assert.equal(downloads, 0);
 });
 
-test("unknown playlists cancel before downloading or creating a track", async () => {
-  const calls = [];
-  let downloads = 0;
-  const response = await uploadTrack(
-    context({
-      tokens: ["missing"],
-      attachments: [attachment()],
-      request: async (_actor, path, options) => {
-        calls.push({ path, options });
-        return [];
-      },
-    }),
-    async () => {
-      downloads++;
-      return new Response("audio");
-    },
-  );
-  assert.equal(response, "Upload canceled. Playlist not found: missing.");
-  assert.deepEqual(
-    calls.map(({ path }) => path),
-    ["/v1/playlists"],
-  );
-  assert.equal(downloads, 0);
-});
-
-test("uploads the first attachment as multipart and adds the new track to unique playlists", async () => {
+test("uploads the first attachment without modifying playlists", async () => {
   const bytes = Uint8Array.from([0, 1, 2, 127, 255]);
   const calls = [];
-  const files = [
-    attachment("sample.mp3", "https://cdn.discordapp.com/attachments/1/first", bytes.length),
-    attachment("ignored.mp3"),
-  ];
   const response = await uploadTrack(
     context({
-      tokens: ["favorites", "favorites"],
-      attachments: files,
+      attachments: [attachment("sample.mp3", undefined, bytes.length), attachment("ignored.mp3")],
       request: async (actor, path, options) => {
         calls.push({ actor, path, options });
-        if (path === "/v1/playlists") return [playlist(7, "favorites")];
-        if (path === "/v1/tracks") return track;
-        if (path === "/v1/playlists/7/tracks") return { playlist_id: 7, added_track_ids: [track.id] };
-        throw new Error(`Unexpected route ${path}`);
+        return track;
       },
     }),
-    async (url, init) => {
-      assert.equal(url, files[0].url);
-      assert.equal(init.redirect, "error");
-      assert.ok(init.signal);
-      return new Response(bytes, { headers: { "content-length": String(bytes.length) } });
-    },
-  );
-
-  assert.equal(response, "Uploaded clip 'sample' (2.75s).\nAdded to playlists: favorites.");
-  assert.deepEqual(
-    calls.map(({ path }) => path),
-    ["/v1/playlists", "/v1/tracks", "/v1/playlists/7/tracks"],
-  );
-  assert.ok(calls.every(({ actor }) => actor === actorId));
-  const upload = calls[1].options;
-  assert.equal(upload.method, "POST");
-  assert.ok(upload.formData instanceof FormData);
-  assert.equal(upload.formData.get("name"), "sample");
-  const file = upload.formData.get("file");
-  assert.equal(file.name, "sample.mp3");
-  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes);
-  assert.deepEqual(calls[2].options.json, { track_ids: [track.id] });
-});
-
-test("a playlist membership failure is reported without claiming the upload was rolled back", async () => {
-  const response = await uploadTrack(
-    context({
-      tokens: ["favorites"],
-      attachments: [attachment()],
-      request: async (_actor, path) => {
-        if (path === "/v1/playlists") return [playlist(7, "favorites")];
-        if (path === "/v1/tracks") return track;
-        throw new ApiClientError("denied", 403);
-      },
-    }),
-    async () => new Response(Uint8Array.from([1, 2, 3])),
+    async () => new Response(bytes),
   );
   assert.match(response, /Uploaded clip 'sample'/);
-  assert.match(response, /Upload succeeded, but 'favorites' was not updated/);
-  assert.match(response, /API denied this operation/);
-  assert.doesNotMatch(response, /category/i);
+  assert.match(response, /playlist!add <playlist> sample/);
+  assert.deepEqual(
+    calls.map(({ path }) => path),
+    ["/v1/tracks"],
+  );
+  assert.equal(calls[0].actor, actorId);
+  assert.equal(calls[0].options.formData.get("name"), "sample");
+  assert.deepEqual(new Uint8Array(await calls[0].options.formData.get("file").arrayBuffer()), bytes);
+});
+
+test("explicit upload name overrides the filename without modifying playlists", async () => {
+  const calls = [];
+  const response = await uploadTrack(
+    context({
+      tokens: ["name", "airhorn"],
+      attachments: [attachment("Messy Filename.mp3")],
+      request: async (_actor, path, options) => {
+        calls.push({ path, options });
+        return { ...track, name: "airhorn" };
+      },
+    }),
+    async () => new Response("audio"),
+  );
+  assert.match(response, /Uploaded clip 'airhorn'/);
+  assert.equal(calls[0].options.formData.get("name"), "airhorn");
+  assert.equal(calls[0].options.formData.get("file").name, "airhorn.mp3");
+  assert.deepEqual(
+    calls.map(({ path }) => path),
+    ["/v1/tracks"],
+  );
+  assert.throws(() => uploadArgs(["favorites"]));
+  assert.throws(() => uploadArgs(["name", "invalid-name"]));
+  assert.throws(() => uploadArgs(["name"]));
 });
 
 test("Discord attachment download rejects non-CDN URLs, redirects, and streamed size overruns", async () => {

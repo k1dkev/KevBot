@@ -5,7 +5,9 @@ import { commandRegistry } from "../dist/commands.js";
 import { actorId } from "./helpers.mjs";
 
 function run(name, tokens, request) {
-  const command = commandRegistry.get(name);
+  const command = commandRegistry.get("playlist");
+  const actions = { newplaylist: "new", delplaylist: "delete", addtoplaylist: "add", delfromplaylist: "remove" };
+  tokens = [actions[name], ...tokens];
   assert.ok(command?.execute, `${name} should be implemented`);
   return command.execute({
     prefix: "kb",
@@ -44,7 +46,10 @@ test("delplaylist only attempts deletion for an exact active name and explains t
     if (path === "/v1/playlists") return [playlist(31, "samples"), playlist(32, "samples-extra")];
     throw new ApiClientError("invalid", 409);
   });
-  assert.equal(response, "Playlist 'samples' must be empty before deletion.");
+  assert.equal(
+    response,
+    "Playlist 'samples' contains tracks. To delete it, use kbplaylist!delete samples --confirm. Tracks will be preserved.",
+  );
   assert.deepEqual(
     calls.map((call) => call.path),
     ["/v1/playlists", "/v1/playlists/31"],
@@ -92,39 +97,27 @@ test("delfromplaylist reports removals and clips that were not playlist members"
   assert.equal(response, "Removed from 'samples': clip1.\nNot in 'samples': clip2.");
 });
 
-test("addplayliststo continues per playlist, reports unknown names, and keeps API errors safe", async () => {
-  const calls = [];
-  const response = await run(
-    "addplayliststo",
-    ["clip1", "first", "second", "missing"],
-    async (_actor, path, options) => {
-      calls.push({ path, options });
-      if (path === "/v1/search") return { data: [trackResult(41, "clip1")] };
-      if (path === "/v1/playlists") {
-        const name = options.query.name;
-        return name === "missing" ? [] : [playlist(name === "first" ? 31 : 32, name)];
-      }
-      if (path === "/v1/playlists/31/tracks") return { playlist_id: 31, added_track_ids: [41] };
-      throw new ApiClientError("denied", 403);
-    },
-  );
-  assert.match(response, /first: added\./);
-  assert.match(response, /second: The API denied this operation for your account\./);
-  assert.match(response, /Playlists not found: missing\./);
-  assert.equal(calls.filter((call) => call.path.endsWith("/tracks")).length, 2);
-  assert.doesNotMatch(response, /private|token|secret/i);
-});
-
-test("delplaylistsfrom resolves the clip once and reports each playlist result", async () => {
-  const calls = [];
-  const response = await run("delplaylistsfrom", ["clip1", "first", "second"], async (_actor, path, options) => {
-    calls.push({ path, options });
-    if (path === "/v1/search") return { data: [trackResult(41, "clip1")] };
-    if (path === "/v1/playlists") return [playlist(options.query.name === "first" ? 31 : 32, options.query.name)];
-    return path.endsWith("/31/tracks")
-      ? { deleted_track_ids: [41], not_in_playlist_track_ids: [] }
-      : { deleted_track_ids: [], not_in_playlist_track_ids: [41] };
+test("playlist list and confirmed deletion", async () => {
+  const command = commandRegistry.get("playlist");
+  const list = await command.execute({
+    args: { tokens: ["list"] },
+    authorDiscordId: actorId,
+    api: { request: async () => [playlist(31, "samples")] },
   });
-  assert.equal(response, "first: removed.\nsecond: not in playlist.");
-  assert.equal(calls.filter((call) => call.path === "/v1/search").length, 1);
+  assert.match(list, /samples/);
+  const calls = [];
+  const result = await command.execute({
+    prefix: "",
+    args: { tokens: ["delete", "samples", "--confirm"] },
+    authorDiscordId: actorId,
+    api: {
+      request: async (_actor, path, options) => {
+        calls.push({ path, options });
+        return path === "/v1/playlists" ? [playlist(31, "samples")] : playlist(31, "samples");
+      },
+    },
+  });
+  assert.match(result, /Tracks are preserved/);
+  assert.deepEqual(calls[1].options.query, {});
+  assert.equal(commandRegistry.has("addplayliststo"), false);
 });

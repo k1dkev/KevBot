@@ -33,7 +33,8 @@ export class Dispatcher {
       message.author.bot ||
       message.webhookId ||
       !discordIdSchema.safeParse(message.author.id).success ||
-      !message.content.trim().startsWith(this.config.COMMAND_PREFIX)
+      !message.content.trim().startsWith(this.config.COMMAND_PREFIX) ||
+      (!this.config.COMMAND_PREFIX && !/^[a-z]+!/i.test(message.content.trim()))
     )
       return;
     const user = message.author.id;

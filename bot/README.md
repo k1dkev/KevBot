@@ -1,12 +1,8 @@
 # KevBot Discord service
 
-This service is **not release-ready**. It implements exact-track, typed random,
-and raid playback plus playlist management (`newplaylist`, `delplaylist`,
-`addtoplaylist`, `delfromplaylist`, `addplayliststo`, and `delplaylistsfrom`)
-and MP3 uploads through the shared API. User greeting/farewell settings are
-also implemented. Automatic voice events and full parity verification remain
-follow-up work. The first usable release still requires the full accepted
-command set.
+This service is **not release-ready**. It implements playback, playlist and
+greeting/farewell commands, automatic voice events, and uploads through the shared
+API. Full parity verification and the remaining release tasks are follow-up work.
 
 ## Local checks and development
 
@@ -50,23 +46,40 @@ disabled and synthetic values. It performs no Discord gateway login or deploymen
 
 ## Playback command selectors
 
-`pr!` defaults to all active tracks. Virtual sources use an explicit
-`source:<type>` selector, for example `pr!source:most_played 25`. Supported types
-are `all_tracks`, `most_played`, `my_uploads`, `play_history`, and `upload_history`.
-An ordinary selector such as `pr!allcats` selects a playlist by that exact name;
-`playlist:<name>` is an explicit equivalent. No playlist or track name is
-reserved for a virtual source. Playlist references use the shared API rather
-than a separate library resource model.
+Attach an MP3 to `upload!` to use its filename as the track name, or use
+`upload!name <track>` to supply a valid name. Add the uploaded track to a
+playlist separately with `playlist!add <playlist> <track>`.
+
+Playlist management uses `playlist!new <playlist>`, `playlist!list`,
+`playlist!add <playlist> <track> [track ...]`,
+`playlist!remove <playlist> <track> [track ...]`, and
+`playlist!delete <playlist> [--confirm]`. Deleting a populated playlist requires
+`--confirm`; its tracks and memberships are retained for restoration. The
+configured command prefix, if any, precedes `playlist`.
+
+`pr!` picks from all active tracks; `pr!playlist memes` picks from a named
+playlist. Other selections are `mostplayed`, `myuploads`, `playhistory`, and
+`uploadhistory`, e.g. `pr!mostplayed 10`. `list!` uses the same selections,
+including `list!playlist memes`; `list!playlists` lists playlist names. Ranked
+and history lengths default to 25 and are capped at 100. Full-library listing
+has a reply-size limit; a better browsing experience is planned separately.
+
+Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
+`farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
+resolves unique track or playlist names; disambiguate with `set track <name>`
+or `set playlist <name>`. Farewell playlists must currently be nonempty and
+contain only tracks shorter than four seconds. Automatic voice events are a
+separate follow-up.
+
+Set `COMMAND_PREFIX` to an empty string for unprefixed production commands. If
+unset, it defaults to `kb`.
 
 Voice playback uses the API's bounded audio stream and reports playback only
 after Discord's audio player reaches `Playing`. The voice adapter checks bot
 Connect/Speak permissions, allows one active playback per guild, bounds
 connection/start/finish waits, and disconnects on completion or failure.
 
-## Uploads
-
-`upload![playlist ...]` uses the first attached `.mp3`, accepts a lowercase
-letter/digit track name up to 15 characters, and enforces the API's 3 MB limit.
-Supplied playlists are checked before download/upload; the API validates and
-normalizes the audio. Membership failures are reported separately because an
-uploaded track is not rolled back when a later playlist update fails.
+Automatic greetings play when a human joins voice from a disconnected state;
+farewells play when a human disconnects. Channel moves do not trigger either.
+Playlist farewells select active tracks shorter than four seconds. Events are
+skipped while playback is busy; overlapping playback is a separate release task.
