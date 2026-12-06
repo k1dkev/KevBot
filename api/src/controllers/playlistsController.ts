@@ -5,6 +5,7 @@ import { StatusCodes } from "http-status-codes";
 import { PlaylistsService } from "../services/playlistsService";
 import { playlistsSchemaFactory } from "../schemas/playlistsSchemas";
 import { Config } from "../config/config";
+import * as Boom from "@hapi/boom";
 
 export function playlistsControllerFactory(config: Config, playlistsService: PlaylistsService) {
   const playlistsSchemas = playlistsSchemaFactory(config);
@@ -39,7 +40,10 @@ export function playlistsControllerFactory(config: Config, playlistsService: Pla
   const deletePlaylist = async (req: Request, res: Response) => {
     const { id } = i32IdSchema.parse(req.params);
     const user = getAuthenticatedUser(req);
-    const updatedPlaylist = await playlistsService.deletePlaylist(id, user.id);
+    const requireEmpty = req.query.require_empty;
+    if (requireEmpty !== undefined && requireEmpty !== "true" && requireEmpty !== "false")
+      throw Boom.badRequest("require_empty must be true or false");
+    const updatedPlaylist = await playlistsService.deletePlaylist(id, user.id, requireEmpty === "true");
     res.status(StatusCodes.OK).json(updatedPlaylist);
   };
 

@@ -1,10 +1,11 @@
 import { getTrackBaseQuery } from "./tracksService";
 import * as Boom from "@hapi/boom";
-import { Playlist } from "../db/schema";
+import { Database, Playlist } from "../db/schema";
 import { KevbotDb } from "../db/connection";
-import { Config } from "../config/config";
+import { AuthorizationService } from "../authorization/roles";
+import { Transaction } from "kysely";
 
-export function playlistsServiceFactory(db: KevbotDb, config: Config) {
+export function playlistsServiceFactory(db: KevbotDb, authorizationService: AuthorizationService) {
   interface PlaylistOptions {
     name?: string;
     include_deleted?: boolean;
@@ -27,14 +28,19 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
     }
   };
 
-  const removalPermissionCheck = async (playlist: Playlist, req_user_id: number) => {
+  const removalPermissionCheck = async (
+    playlist: Playlist,
+    req_user_id: number,
+    ability: "playlists.remove_tracks.any" | "playlists.delete.any",
+    queryable: KevbotDb | Transaction<Database> = db,
+  ) => {
     if (playlist.user_id === req_user_id) return;
-    const actor = await db.selectFrom("users").select("discord_id").where("id", "=", req_user_id).executeTakeFirst();
-    if (!config.masterDiscordId || actor?.discord_id !== config.masterDiscordId) {
-      throw Boom.forbidden(
-        "You do not have permission to modify this playlist; only its creator or configured master may remove tracks or delete it",
-      );
-    }
+    await authorizationService.requireAbility(
+      req_user_id,
+      ability,
+      queryable,
+      "You do not have permission to modify this playlist.",
+    );
   };
 
   const getPlaylists = async (options: PlaylistOptions = {}) => {
@@ -68,7 +74,7 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
     return await getPlaylistById(id);
   };
 
-  const deletePlaylist = async (id: number, req_user_id: number) => {
+  const deletePlaylist = async (id: number, req_user_id: number, requireEmpty = false) => {
     return db.transaction().execute(async (trx) => {
       const playlist = await trx
         .selectFrom("playlists")
@@ -77,13 +83,15 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
         .forUpdate()
         .executeTakeFirst();
       if (!playlist) throw Boom.notFound("Playlist not found");
-      await removalPermissionCheck(playlist, req_user_id);
-      const member = await trx
-        .selectFrom("playlist_tracks")
-        .select("track_id")
-        .where("playlist_id", "=", id)
-        .executeTakeFirst();
-      if (member) throw Boom.conflict("Playlist must be empty before deletion");
+      await removalPermissionCheck(playlist, req_user_id, "playlists.delete.any", trx);
+      if (requireEmpty && !playlist.deleted_at) {
+        const member = await trx
+          .selectFrom("playlist_tracks")
+          .select("track_id")
+          .where("playlist_id", "=", id)
+          .executeTakeFirst();
+        if (member) throw Boom.conflict("Playlist must be empty before deletion");
+      }
       await trx
         .updateTable("playlists")
         .set({ deleted_at: new Date() })
@@ -143,7 +151,7 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
     }
 
     return await db.transaction().execute(async (trx) => {
-      // All membership writes lock the parent, serializing against empty-only deletion.
+      // All membership writes lock the parent, serializing against deletion.
       const playlist = await trx
         .selectFrom("playlists")
         .selectAll()
@@ -195,7 +203,7 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
         .forUpdate()
         .executeTakeFirst();
       if (!playlist || playlist.deleted_at) throw Boom.notFound("Playlist not found");
-      await removalPermissionCheck(playlist, req_user_id);
+      await removalPermissionCheck(playlist, req_user_id, "playlists.remove_tracks.any", trx);
       const trackIdSet = new Set(track_ids);
       const inPlaylistTrackIdSet = new Set(
         (

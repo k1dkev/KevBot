@@ -3,9 +3,9 @@
 This service is **not release-ready**. It implements exact-track, typed random,
 and raid playback plus playlist management (`newplaylist`, `delplaylist`,
 `addtoplaylist`, `delfromplaylist`, `addplayliststo`, and `delplaylistsfrom`)
-and user greeting/farewell settings through the shared API. Uploads, automatic
-voice events, and full parity verification remain follow-up work. The first
-usable release still requires the full accepted command set.
+through the shared API. Uploads, greetings/farewells, automatic voice events,
+and full parity verification remain follow-up work. The first usable release
+still requires the full accepted command set.
 
 ## Local checks and development
 
@@ -48,6 +48,13 @@ CI builds the production image and runs help/configuration checks with networkin
 disabled and synthetic values. It performs no Discord gateway login or deployment.
 
 ## Playback command selectors
+
+Playlist management uses `playlist!new <playlist>`, `playlist!list`,
+`playlist!add <playlist> <track> [track ...]`,
+`playlist!remove <playlist> <track> [track ...]`, and
+`playlist!delete <playlist> [--confirm]`. Deleting a populated playlist requires
+`--confirm`; its tracks and memberships are retained for restoration. The
+configured command prefix, if any, precedes `playlist`.
 
 `pr!` defaults to all active tracks. Virtual sources use an explicit
 `source:<type>` selector, for example `pr!source:most_played 25`. Supported types
