@@ -57,7 +57,7 @@ test("default all-tracks list pages through the full source instead of silently 
 
 test("playlist names resolve exactly to playlist IDs; special-looking names remain ordinary playlists", async () => {
   const calls = [];
-  const response = await run(["allcats"], async (_actor, path, options) => {
+  const response = await run(["playlist", "allcats"], async (_actor, path, options) => {
     calls.push({ path, options });
     if (path === "/v1/playlists") return [playlist(44, "allcats"), playlist(45, "allcats-extra")];
     return {
@@ -80,7 +80,7 @@ test("playlist names resolve exactly to playlist IDs; special-looking names rema
 
 test("ranked lists use the accepted default length and disclose when more results exist", async () => {
   let query;
-  const response = await run(["source:most_played"], async (_actor, _path, options) => {
+  const response = await run(["mostplayed"], async (_actor, _path, options) => {
     query = options.query;
     return {
       kind: "tracks",
@@ -94,7 +94,7 @@ test("ranked lists use the accepted default length and disclose when more result
 });
 
 test("play history preserves repeated events, timestamps, types, and unavailable references", async () => {
-  const response = await run(["source:play_history", "25"], async () => ({
+  const response = await run(["playhistory", "25"], async () => ({
     kind: "play_events",
     data: [
       {
@@ -135,7 +135,7 @@ test("play history preserves repeated events, timestamps, types, and unavailable
 });
 
 test("upload history labels deleted uploads while keeping the recorded upload timestamp", async () => {
-  const response = await run(["source:upload_history"], async () => ({
+  const response = await run(["uploadhistory"], async () => ({
     kind: "tracks",
     data: [
       track(3, "gone", { playable: false, unavailable_reason: "deleted_track", created_at: "2026-06-03T01:02:00Z" }),
@@ -147,7 +147,7 @@ test("upload history labels deleted uploads while keeping the recorded upload ti
 });
 
 test("missing playlist and empty source return clear non-success feedback", async () => {
-  const missing = await run(["absent"], async () => []);
+  const missing = await run(["playlist", "absent"], async () => []);
   assert.equal(missing, "Playlist 'absent' was not found.");
   const empty = await run([], async () => ({ kind: "tracks", data: [], pagination: pagination(0, 100, 0) }));
   assert.equal(empty, "No entries in all tracks (0).");
@@ -164,4 +164,12 @@ test("a list that cannot fit in bounded private replies fails explicitly", async
     };
   });
   assert.match(response, /too large to fit in a Discord DM/);
+});
+
+test("list playlists uses the same playlist list operation", async () => {
+  const response = await run(["playlists"], async (_actor, path) => {
+    assert.equal(path, "/v1/playlists");
+    return [playlist(1, "memes")];
+  });
+  assert.match(response, /memes/);
 });

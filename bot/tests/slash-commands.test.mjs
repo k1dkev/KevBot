@@ -24,7 +24,7 @@ test("slash definitions cover every registry command once and expose /search", (
   const names = slashCommandDefinitions.map(({ name }) => name);
   assert.equal(new Set(names).size, names.length);
   assert.deepEqual([...names].sort(), [...commandRegistry.keys()].sort());
-  assert.equal(names.length, 19);
+  assert.equal(names.length, 10);
   const search = slashCommandDefinitions.find(({ name }) => name === "search");
   assert.deepEqual(
     search.options.map(({ name }) => name),
@@ -49,27 +49,27 @@ test("command registration CLI rejects missing IDs offline without contacting Di
 
 test("slash source choices remain separate from ordinary playlist names", () => {
   const playlistTokens = slashCommandTokens(interaction("pr", { playlist: "allcats" }));
-  assert.deepEqual(playlistTokens, ["playlist:allcats"]);
+  assert.deepEqual(playlistTokens, ["playlist", "allcats"]);
   assert.deepEqual(commandRegistry.get("pr").validate(playlistTokens).pool, { type: "playlist", name: "allcats" });
 
-  const sourceTokens = slashCommandTokens(interaction("pr", { source: "most_played", length: 25 }));
-  assert.deepEqual(sourceTokens, ["source:most_played", "25"]);
+  const sourceTokens = slashCommandTokens(interaction("pr", { source: "mostplayed", length: 25 }));
+  assert.deepEqual(sourceTokens, ["mostplayed", "25"]);
   assert.deepEqual(commandRegistry.get("pr").validate(sourceTokens).pool, { type: "most_played" });
   assert.equal(commandRegistry.get("pr").validate(sourceTokens).limit, 25);
 });
 
 test("slash adapters map typed inputs to the shared command validators", () => {
   assert.deepEqual(slashCommandTokens(interaction("raid", { track: "clip", channel_number: 3 })), ["clip", "3"]);
-  assert.deepEqual(slashCommandTokens(interaction("setgreeting", { name: "allcats", type: "track" })), [
+  assert.deepEqual(slashCommandTokens(interaction("greeting", { action: "set", name: "allcats", type: "track" })), [
+    "set",
+    "track",
     "allcats",
-    "file",
   ]);
-  assert.deepEqual(slashCommandTokens(interaction("addtoplaylist", { playlist: "mix", tracks: "one two three" })), [
-    "mix",
-    "one",
-    "two",
-    "three",
-  ]);
+  assert.deepEqual(
+    slashCommandTokens(interaction("playlist", { action: "add", name: "mix", tracks: "one two three" })),
+    ["add", "mix", "one", "two", "three"],
+  );
+  assert.deepEqual(slashCommandTokens(interaction("upload", { name: "sample" })), ["name", "sample"]);
   const searchTokens = slashCommandTokens(interaction("search", { query: "Funny cats", type: "both" }));
   assert.deepEqual(searchTokens, ["Funny cats", "type:both"]);
   assert.deepEqual(commandRegistry.get("search").validate(searchTokens), {

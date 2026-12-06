@@ -16,8 +16,11 @@ import { authMiddlewareFactory } from "./middlewares/auth";
 import { botRoutesFactory } from "./routes/botRoutes";
 import { devRoutesFactory } from "./routes/devRoutes";
 import { searchRoutesFactory } from "./routes/searchRoutes";
+import { libraryRoutesFactory } from "./routes/libraryRoutes";
+import { libraryServiceFactory } from "./services/libraryService";
 import { requestLoggingFactory } from "./middlewares/requestLogging";
 import { audioRoutesFactory } from "./routes/audioRoutes";
+import { adminRoutesFactory } from "./routes/adminRoutes";
 
 export function appFactory(config: Config, secrets: Secrets, db: Kysely<Database>, tracksBucket: Bucket) {
   const app = express();
@@ -50,11 +53,13 @@ export function appFactory(config: Config, secrets: Secrets, db: Kysely<Database
   app.use("/v1/auth", authRoutesFactory(config, services.authService, services.usersService, auth));
   app.use("/v1/bot", botRoutesFactory(config, services.authService, services.usersService, auth));
   app.use("/v1/users", usersRoutesFactory(auth, services.usersService));
+  app.use("/v1/admin", adminRoutesFactory(auth, services.usersService));
   app.use("/v1/tracks", tracksRoutesFactory(config, auth, services.tracksService));
   app.use("/v1/audio", audioRoutesFactory(config, auth));
   app.use("/v1/playlists", playlistsRoutesFactory(config, auth, services.playlistsService));
   app.use("/v1/search", searchRoutesFactory(config, services.searchService));
   app.use("/v1/plays", playsRoutesFactory(auth, services.playsService));
+  app.use("/v1/library", libraryRoutesFactory(auth, libraryServiceFactory(db)));
   app.use("/v1/dev", devRoutesFactory(config, secrets, db, services.usersService));
   app.use(errorHandlerFactory(config.maxFileSizeInBytes));
   return app;

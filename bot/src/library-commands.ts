@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiClientError, apiUserMessage, type BotApiClient } from "./api-client.js";
+import { ApiClientError, type BotApiClient } from "./api-client.js";
 import type { ParsedArgs } from "./commands.js";
 
 type LibraryContext = {
@@ -69,23 +69,6 @@ async function resolveTracks(api: BotApiClient, authorDiscordId: string, names: 
   };
 }
 
-async function resolvePlaylists(api: BotApiClient, authorDiscordId: string, names: string[]) {
-  const distinct = unique(names);
-  const found = await mapLimited(distinct, 6, async (name) => ({
-    name,
-    playlist: await findPlaylist(api, authorDiscordId, name),
-  }));
-  return {
-    found: found.flatMap(({ name, playlist }) => (playlist ? [{ name, id: playlist.id }] : [])),
-    missing: found.filter(({ playlist }) => !playlist).map(({ name }) => name),
-  };
-}
-
-function apiFailure(error: unknown) {
-  if (error instanceof ApiClientError) return apiUserMessage(error);
-  return "The operation failed. Check the playlist state before retrying.";
-}
-
 export async function createPlaylist({ args, authorDiscordId, api }: LibraryContext) {
   const [name] = args.tokens;
   try {
@@ -101,19 +84,29 @@ export async function createPlaylist({ args, authorDiscordId, api }: LibraryCont
   }
 }
 
-export async function deletePlaylist({ args, authorDiscordId, api }: LibraryContext) {
-  const [name] = args.tokens;
+export async function listPlaylists({ authorDiscordId, api }: LibraryContext) {
+  const playlists = await api.request(authorDiscordId, "/v1/playlists", { schema: z.array(playlistSchema) });
+  if (!playlists.length) return "No playlists found.";
+  return `Playlists (${playlists.length}):\n${playlists
+    .map((item) => item.name)
+    .sort()
+    .join("\n")}`;
+}
+
+export async function deletePlaylist({ args, authorDiscordId, api, prefix }: LibraryContext & { prefix?: string }) {
+  const [name, confirmation] = args.tokens;
   const playlist = await findPlaylist(api, authorDiscordId, name!);
   if (!playlist) return `Playlist '${name}' was not found.`;
   try {
     await api.request(authorDiscordId, `/v1/playlists/${playlist.id}`, {
       method: "DELETE",
+      query: confirmation === "--confirm" ? {} : { require_empty: "true" },
       schema: playlistSchema,
     });
-    return `Deleted empty playlist '${name}'.`;
+    return `Deleted playlist '${name}'. Tracks are preserved.`;
   } catch (error) {
-    if (error instanceof ApiClientError && error.status === 409)
-      return `Playlist '${name}' must be empty before deletion.`;
+    if (error instanceof ApiClientError && error.status === 409 && confirmation !== "--confirm")
+      return `Playlist '${name}' contains tracks. To delete it, use ${prefix ?? ""}playlist!delete ${name} --confirm. Tracks will be preserved.`;
     throw error;
   }
 }
@@ -160,38 +153,3 @@ async function mutateOnePlaylist(context: LibraryContext, remove: boolean) {
 
 export const addTracksToPlaylist = (context: LibraryContext) => mutateOnePlaylist(context, false);
 export const removeTracksFromPlaylist = (context: LibraryContext) => mutateOnePlaylist(context, true);
-
-async function mutateTrackAcrossPlaylists(context: LibraryContext, remove: boolean) {
-  const [trackName, ...playlistNames] = context.args.tokens;
-  const track = await findTrack(context.api, context.authorDiscordId, trackName!);
-  if (!track) return `Clip '${trackName}' was not found.`;
-
-  const { found, missing } = await resolvePlaylists(context.api, context.authorDiscordId, playlistNames);
-  const results = await mapLimited(found, 6, async ({ name, id }) => {
-    try {
-      if (remove) {
-        const result = await context.api.request(context.authorDiscordId, `/v1/playlists/${id}/tracks`, {
-          method: "DELETE",
-          json: { track_ids: [track.id] },
-          schema: removeTracksSchema,
-        });
-        return { name, status: result.deleted_track_ids.includes(track.id) ? "removed" : "not in playlist" };
-      }
-      const result = await context.api.request(context.authorDiscordId, `/v1/playlists/${id}/tracks`, {
-        method: "POST",
-        json: { track_ids: [track.id] },
-        schema: addTracksSchema,
-      });
-      return { name, status: result.added_track_ids.includes(track.id) ? "added" : "already present" };
-    } catch (error) {
-      return { name, status: apiFailure(error) };
-    }
-  });
-
-  const lines = results.map(({ name, status }) => `${name}: ${status}.`);
-  if (missing.length) lines.push(`Playlists not found: ${missing.join(", ")}.`);
-  return lines.join("\n");
-}
-
-export const addTrackToPlaylists = (context: LibraryContext) => mutateTrackAcrossPlaylists(context, false);
-export const removeTrackFromPlaylists = (context: LibraryContext) => mutateTrackAcrossPlaylists(context, true);

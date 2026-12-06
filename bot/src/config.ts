@@ -6,7 +6,12 @@ const boundedInt = (fallback: number, min: number, max: number) =>
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   DISCORD_BOT_TOKEN: z.string().trim().min(1),
-  COMMAND_PREFIX: z.string().min(1).max(32).regex(/^\S+$/).default("kb"),
+  COMMAND_PREFIX: z.string().max(32).regex(/^\S*$/).default("kb"),
+  COMMAND_POSTFIX: z
+    .string()
+    .max(16)
+    .regex(/^[a-z0-9]*$/)
+    .default(""),
   API_BASE_URL: z
     .string()
     .url()

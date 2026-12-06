@@ -43,9 +43,17 @@ export class Dispatcher {
       message.author.bot ||
       message.webhookId ||
       !discordIdSchema.safeParse(message.author.id).success ||
-      !message.content.trim().startsWith(this.config.COMMAND_PREFIX)
+      !message.content.trim().startsWith(this.config.COMMAND_PREFIX) ||
+      (!this.config.COMMAND_PREFIX && !/^[a-z][a-z0-9]*!/i.test(message.content.trim()))
     )
       return;
+    const commandPart = message.content
+      .trim()
+      .slice(this.config.COMMAND_PREFIX.length)
+      .split("!", 1)[0]
+      ?.trim()
+      .toLowerCase();
+    if (this.config.COMMAND_POSTFIX && !commandPart?.endsWith(this.config.COMMAND_POSTFIX)) return;
     const user = message.author.id;
     for (const [id, expires] of this.messages) if (expires <= this.now()) this.messages.delete(id);
     if (
@@ -65,10 +73,13 @@ export class Dispatcher {
     let definition: CommandDefinition | undefined;
     let response: string;
     try {
-      const command = parseCommand(message.content, this.config.COMMAND_PREFIX);
+      const command = parseCommand(message.content, this.config.COMMAND_PREFIX, this.config.COMMAND_POSTFIX);
       if (!command) throw new UsageError("Invalid command prefix.");
       definition = this.registry.get(command.command);
-      if (!definition) throw new UsageError(`Unknown command. Use ${this.config.COMMAND_PREFIX}help!kb.`);
+      if (!definition)
+        throw new UsageError(
+          `Unknown command. Use ${this.config.COMMAND_PREFIX}help${this.config.COMMAND_POSTFIX}!kb.`,
+        );
       const args = definition.validate(command.tokens);
       if (definition.guildOnly && !message.guildId) throw new UsageError("This command requires a guild context.");
       if (!definition.execute) {
@@ -77,6 +88,7 @@ export class Dispatcher {
       } else {
         response = await definition.execute({
           prefix: this.config.COMMAND_PREFIX,
+          postfix: this.config.COMMAND_POSTFIX,
           args,
           authorDiscordId: user,
           guildId: message.guildId,
@@ -89,7 +101,7 @@ export class Dispatcher {
       }
     } catch (error) {
       if (error instanceof UsageError)
-        response = `${error.message}${definition ? ` Usage: ${this.config.COMMAND_PREFIX}${definition.usage}` : ""}`;
+        response = `${error.message}${definition ? ` Usage: ${this.config.COMMAND_PREFIX}${definition.usage.replace("!", `${this.config.COMMAND_POSTFIX}!`)}` : ""}`;
       else {
         response =
           error instanceof ApiClientError
@@ -118,7 +130,6 @@ export class Dispatcher {
       this.users.delete(user);
     }
   }
-
   async handleSlash(invocation: SlashInvocation): Promise<string> {
     const user = invocation.authorDiscordId;
     if (this.stopped || !discordIdSchema.safeParse(user).success) return "This command could not be processed.";
