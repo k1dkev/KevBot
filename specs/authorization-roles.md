@@ -16,7 +16,7 @@ checking privileged operations so demotion takes effect immediately.
 | Role | Abilities beyond existing ownership rules |
 | --- | --- |
 | `user` | Existing behavior: manage one's own tracks, playlists, and preferences; use shared-library operations already available to authenticated users. |
-| `moderator` | `tracks.rename.any`, `tracks.delete.any`, `playlists.remove_tracks.any`, `playlists.delete_empty.any`. |
+| `moderator` | `tracks.rename.any`, `tracks.delete.any`, `playlists.remove_tracks.any`, `playlists.delete.any`. |
 | `admin` | All Moderator abilities, plus `users.list` and `users.assign_role`. |
 
 The role-to-ability map is explicit and centralized in API code. Ownership
@@ -24,7 +24,7 @@ checks stay in force unless a named ability allows a cross-owner operation; an
 Admin does not receive a blanket bypass.
 
 Playlist membership removal and deletion follow the current resource rules:
-only empty playlists can be soft-deleted, and playlist rename/restore stays
+populated playlists can be soft-deleted without removing memberships, and playlist rename/restore stays
 creator-only. There are no reserved playlist or track names, virtual
 name-based pools, or alternate collection resources. Special library sources use the typed
 pool API and do not reserve words such as `allcats`.

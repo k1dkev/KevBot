@@ -1158,10 +1158,16 @@ paths:
           $ref: "#/components/responses/NotFound"
     delete:
       summary: Soft delete a playlist.
-      description: Creator or Moderator/Admin only. The playlist must have no memberships (409 otherwise).
+      description: Authorized creators or moderators may soft-delete a populated playlist; memberships and tracks are preserved.
       security:
         - bearerAuth: []
       parameters:
+        - in: query
+          name: require_empty
+          description: Return 409 when memberships exist.
+          schema:
+            type: boolean
+            default: false
         - in: path
           name: id
           schema:

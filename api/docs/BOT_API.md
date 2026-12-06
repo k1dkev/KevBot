@@ -34,22 +34,11 @@ An ordinary website access token cannot opt into delegation with a header/body.
 
 - Authenticated actors may create playlists and add existing, nondeleted tracks
   to any active playlist. Membership records retain the adding actor.
-- Only the playlist creator or a Moderator/Admin may remove members or soft-delete
-  an empty playlist. Deletion returns 409 while any membership remains, including
-  a soft-deleted track; explicitly remove that membership first. Membership writes
-  and deletion lock the playlist row so concurrent adds cannot create a deleted,
-  nonempty playlist. Adding/removing members of deleted playlists returns 404.
-- Roles are stored on the user and checked by the API for browser and delegated-bot
-  requests alike. User is the default; Moderator adds cross-owner track rename/delete
-  and safe playlist removal/deletion; Admin adds user listing/role assignment.
-  Guild administrator roles and client-supplied role fields do not grant authority.
-- There is no `MASTER_DISCORD_ID` override. Bootstrap the first Admin with the
-  operator-only `npm run bootstrap:admin` command documented in
-  [`authorization-roles.md`](../../specs/authorization-roles.md). The one-time
-  bootstrap marker prevents a later rerun from silently re-promoting a demoted user.
-- Moderator/Admin are **not** blanket overrides: profile/preferences, playlist
-  rename/restore, and cross-owner track restore remain owner-only. Playlist deletion
-  still requires an empty playlist.
+- The playlist creator or a Moderator/Admin may remove members or soft-delete a
+  playlist. Deletion preserves tracks and memberships for restoration; clients may
+  use `require_empty=true` to atomically reject populated playlists with 409.
+  Rename/restore remains creator-only; adding/removing members of deleted playlists
+  returns 404. Guild roles do not grant API abilities.
 - Playlists and tracks are addressed by their IDs in typed library requests;
   names such as `all`, `allcats`, `mostplayed` and `playhistory` are ordinary
   names, not reserved selectors. No name-based special pool aliases are exposed
@@ -68,7 +57,7 @@ An ordinary website access token cannot opt into delegation with a header/body.
   existing 15-second tracks. Bot playback still needs the accepted selection-time checks.
 
 These are intentional API policy changes from permissive deleted-reference writes
-and nonempty playlist deletion. No bot gateway, playback or production deployment
+and authorization. No bot gateway, playback or production deployment
 is introduced here. API pool/history/reporting endpoints are the separate #158 step.
 
 ## Verification

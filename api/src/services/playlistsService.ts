@@ -31,7 +31,7 @@ export function playlistsServiceFactory(db: KevbotDb, authorizationService: Auth
   const removalPermissionCheck = async (
     playlist: Playlist,
     req_user_id: number,
-    ability: "playlists.remove_tracks.any" | "playlists.delete_empty.any",
+    ability: "playlists.remove_tracks.any" | "playlists.delete.any",
     queryable: KevbotDb | Transaction<Database> = db,
   ) => {
     if (playlist.user_id === req_user_id) return;
@@ -74,7 +74,7 @@ export function playlistsServiceFactory(db: KevbotDb, authorizationService: Auth
     return await getPlaylistById(id);
   };
 
-  const deletePlaylist = async (id: number, req_user_id: number) => {
+  const deletePlaylist = async (id: number, req_user_id: number, requireEmpty = false) => {
     return db.transaction().execute(async (trx) => {
       const playlist = await trx
         .selectFrom("playlists")
@@ -83,13 +83,15 @@ export function playlistsServiceFactory(db: KevbotDb, authorizationService: Auth
         .forUpdate()
         .executeTakeFirst();
       if (!playlist) throw Boom.notFound("Playlist not found");
-      await removalPermissionCheck(playlist, req_user_id, "playlists.delete_empty.any", trx);
-      const member = await trx
-        .selectFrom("playlist_tracks")
-        .select("track_id")
-        .where("playlist_id", "=", id)
-        .executeTakeFirst();
-      if (member) throw Boom.conflict("Playlist must be empty before deletion");
+      await removalPermissionCheck(playlist, req_user_id, "playlists.delete.any", trx);
+      if (requireEmpty && !playlist.deleted_at) {
+        const member = await trx
+          .selectFrom("playlist_tracks")
+          .select("track_id")
+          .where("playlist_id", "=", id)
+          .executeTakeFirst();
+        if (member) throw Boom.conflict("Playlist must be empty before deletion");
+      }
       await trx
         .updateTable("playlists")
         .set({ deleted_at: new Date() })

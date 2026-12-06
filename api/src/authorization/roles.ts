@@ -9,7 +9,7 @@ export const ABILITIES = [
   "tracks.rename.any",
   "tracks.delete.any",
   "playlists.remove_tracks.any",
-  "playlists.delete_empty.any",
+  "playlists.delete.any",
   "users.list",
   "users.assign_role",
 ] as const;
@@ -17,12 +17,12 @@ export type Ability = (typeof ABILITIES)[number];
 
 const ROLE_ABILITIES: Record<AuthorizationRole, readonly Ability[]> = {
   user: [],
-  moderator: ["tracks.rename.any", "tracks.delete.any", "playlists.remove_tracks.any", "playlists.delete_empty.any"],
+  moderator: ["tracks.rename.any", "tracks.delete.any", "playlists.remove_tracks.any", "playlists.delete.any"],
   admin: [
     "tracks.rename.any",
     "tracks.delete.any",
     "playlists.remove_tracks.any",
-    "playlists.delete_empty.any",
+    "playlists.delete.any",
     "users.list",
     "users.assign_role",
   ],
