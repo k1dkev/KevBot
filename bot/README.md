@@ -1,12 +1,8 @@
 # KevBot Discord service
 
-This service is **not release-ready**. It implements exact-track, typed random,
-and raid playback plus playlist management (`newplaylist`, `delplaylist`,
-`addtoplaylist`, `delfromplaylist`, `addplayliststo`, and `delplaylistsfrom`)
-and user greeting/farewell settings plus typed library listing through the
-shared API. Uploads and automatic voice events are separate review slices; full
-parity verification remains. The first usable release still requires the full
-accepted command set.
+This service is **not release-ready**. It implements playback, playlist and
+greeting/farewell commands, automatic voice events, and uploads through the shared
+API. Full parity verification and the remaining release tasks are follow-up work.
 
 ## Local checks and development
 
@@ -52,48 +48,56 @@ GCS. Do not enable this profile with a production Discord token as a local test.
 CI builds the production image and runs help/configuration checks with networking
 disabled and synthetic values. It performs no Discord gateway login or deployment.
 
-## Slash commands
-
-The bot registers slash commands separately from startup. Set
-`DISCORD_BOT_TOKEN` and `DISCORD_APPLICATION_ID`, then run:
-
-```sh
-npm run register:commands
-```
-
-For faster development-only updates, also set `DISCORD_GUILD_ID`; registration
-then targets that guild. Omit it for global commands. Registration requires the
-Discord application's `applications.commands` scope. The runtime continues to
-support the configured prefix. Slash results, errors, and mutation confirmations
-are ephemeral replies visible only to the invoking user. Prefix-message commands
-remain DM-based because Discord does not provide ephemeral replies for them.
-
-Slash inputs expose typed source and playlist fields rather than overloading
-track or playlist names. `/search` queries tracks and playlists (or either type)
-through the API. Implemented playlist, greeting, and playback operations reuse
-the same validators and API-backed handlers as the prefix dispatcher. `/upload`
-is registered with attachment and playlist inputs but remains pending until the
-upload implementation lands; the slash dispatcher already forwards attachments
-for that follow-up.
-
 ## Playback command selectors
 
-`pr!` defaults to all active tracks. Virtual sources use an explicit
-`source:<type>` selector, for example `pr!source:most_played 25`. Supported types
-are `all_tracks`, `most_played`, `my_uploads`, `play_history`, and `upload_history`.
-An ordinary selector such as `pr!allcats` selects a playlist by that exact name;
-`playlist:<name>` is an explicit equivalent. No playlist or track name is
-reserved for a virtual source. Playlist references use the shared API rather
-than a separate library resource model.
+Attach an MP3 to `upload!` to use its filename as the track name, or use
+`upload!name <track>` to supply a valid name. Add the uploaded track to a
+playlist separately with `playlist!add <playlist> <track>`.
 
-`list!` pages through the complete active-track, playlist, or personal-upload
-source. Ranked and history sources default to 25 entries and accept a length
-from 1 through 100. Global play history preserves repeated events and marks
-missing/deleted tracks; upload history shows timestamps and unavailable entries.
-The command refuses results larger than its page or Discord-DM budget instead
-of silently returning only the first page.
+Playlist management uses `playlist!new <playlist>`, `playlist!list`,
+`playlist!add <playlist> <track> [track ...]`,
+`playlist!remove <playlist> <track> [track ...]`, and
+`playlist!delete <playlist> [--confirm]`. Deleting a populated playlist requires
+`--confirm`; its tracks and memberships are retained for restoration. The
+configured command prefix, if any, precedes `playlist`.
+
+`pr!` picks from all active tracks; `pr!playlist memes` picks from a named
+playlist. Other selections are `mostplayed`, `myuploads`, `playhistory`, and
+`uploadhistory`, e.g. `pr!mostplayed 10`. `list!` uses the same selections,
+including `list!playlist memes`; `list!playlists` lists playlist names. Ranked
+and history lengths default to 25 and are capped at 100. Full-library listing
+has a reply-size limit; a better browsing experience is planned separately.
+
+Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
+`farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
+resolves unique track or playlist names; disambiguate with `set track <name>`
+or `set playlist <name>`. Farewell playlists must currently be nonempty and
+contain only tracks shorter than four seconds. Automatic voice events are a
+separate follow-up.
+
+Set `COMMAND_PREFIX` to an empty string for unprefixed production commands. If
+unset, it defaults to `kb`.
 
 Voice playback uses the API's bounded audio stream and reports playback only
 after Discord's audio player reaches `Playing`. The voice adapter checks bot
 Connect/Speak permissions, allows one active playback per guild, bounds
 connection/start/finish waits, and disconnects on completion or failure.
+
+Automatic greetings play when a human joins voice from a disconnected state;
+farewells play when a human disconnects. Channel moves do not trigger either.
+Playlist farewells select active tracks shorter than four seconds. Events are
+skipped while playback is busy; overlapping playback is a separate release task.
+
+`COMMAND_PREFIX` and `COMMAND_POSTFIX` control text command names. For a beta
+alongside v1, set `COMMAND_PREFIX=` and `COMMAND_POSTFIX=2`; for example,
+`p2!clip` and `pr2!` target v2. The postfix defaults to empty. Slash command
+names are registered independently and are not affected by these settings.
+
+`search!<words>` searches tracks and playlists through the shared search API;
+append `type:tracks` or `type:playlists` to narrow the results. Slash search
+uses the same API and returns private responses.
+
+Run `npm run register:commands` with `DISCORD_BOT_TOKEN` and
+`DISCORD_APPLICATION_ID` set to register slash commands. Set `DISCORD_GUILD_ID`
+for guild-scoped registration; omit it for global registration. Registration
+replaces this application's command set in the selected scope.

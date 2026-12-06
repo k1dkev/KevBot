@@ -6,19 +6,18 @@ export interface ReplyPayload {
   allowedMentions: { parse: []; repliedUser: false };
 }
 export interface CommandAttachment {
-  name: string;
   url: string;
+  name: string | null;
   size: number;
-  contentType: string | null;
 }
 export interface CommandMessage {
   id: string;
   content: string;
   guildId: string | null;
   webhookId?: string | null;
-  attachments?: { values(): IterableIterator<CommandAttachment> };
   author: { id: string; bot: boolean; send(payload: ReplyPayload): Promise<unknown> };
   member?: { voice: { channelId: string | null } } | null;
+  attachments?: { values(): Iterable<CommandAttachment> };
   reply(payload: ReplyPayload): Promise<unknown>;
 }
 export const publicDmNotice = "I could not send a private reply. Please enable DMs and try again.";

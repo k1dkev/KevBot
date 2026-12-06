@@ -24,11 +24,11 @@ type OptionSpec = StringOption | IntegerOption | AttachmentOption;
 type CommandSpec = { name: string; description: string; options?: OptionSpec[] };
 
 const sourceChoices: Choice[] = [
-  { name: "All tracks", value: "all_tracks" },
-  { name: "Most played", value: "most_played" },
-  { name: "My uploads", value: "my_uploads" },
-  { name: "Play history", value: "play_history" },
-  { name: "Upload history", value: "upload_history" },
+  { name: "All tracks", value: "all" },
+  { name: "Most played", value: "mostplayed" },
+  { name: "My uploads", value: "myuploads" },
+  { name: "Play history", value: "playhistory" },
+  { name: "Upload history", value: "uploadhistory" },
 ];
 const searchTypeChoices: Choice[] = [
   { name: "Tracks and playlists", value: "both" },
@@ -84,7 +84,9 @@ const commandSpecs: CommandSpec[] = [
     name: "list",
     description: "List tracks, a playlist, or typed play/upload history.",
     options: [
-      option.string("source", "Built-in library source", false, { choices: sourceChoices }),
+      option.string("source", "Built-in library source", false, {
+        choices: [...sourceChoices, { name: "Playlists", value: "playlists" }],
+      }),
       option.string("playlist", "Playlist name", false, { maxLength: 45 }),
       option.integer("length", "Ranked/history result length (1–100)", false, { minValue: 1, maxValue: 100 }),
     ],
@@ -99,83 +101,44 @@ const commandSpecs: CommandSpec[] = [
   },
   {
     name: "upload",
-    description: "Upload an MP3 and optionally add it to playlists.",
+    description: "Upload an MP3 with an optional track name.",
     options: [
-      { kind: "attachment", name: "file", description: "MP3 file to upload", required: true },
-      option.string("playlists", "Optional space-separated playlist names", false, { maxLength: 5000 }),
+      { kind: "attachment", name: "file", description: "MP3 file", required: true },
+      option.string("name", "Optional track name", false, { maxLength: 15 }),
     ],
   },
   {
     name: "help",
-    description: "Show bot commands and supported behavior.",
+    description: "Show bot commands.",
     options: [
       option.string("topic", "Help selector", false, {
         choices: helpSelectors.map((value) => ({ name: value, value })),
       }),
     ],
   },
-  {
-    name: "setgreeting",
-    description: "Set your track or playlist greeting.",
+  ...(["greeting", "farewell"] as const).map((name): CommandSpec => ({
+    name,
+    description: `Manage your ${name}.`,
     options: [
-      option.string("name", "Track or playlist name", true, { maxLength: 45 }),
-      option.string("type", "Resolve a name collision", false, {
-        choices: [
-          { name: "Track", value: "track" },
-          { name: "Playlist", value: "playlist" },
-        ],
+      option.string("action", "Choose an action", true, {
+        choices: ["set", "get", "clear"].map((value) => ({ name: value, value })),
+      }),
+      option.string("name", "Track or playlist name", false, { maxLength: 45 }),
+      option.string("type", "Disambiguate track or playlist", false, {
+        choices: ["track", "playlist"].map((value) => ({ name: value, value })),
       }),
     ],
-  },
-  { name: "getgreeting", description: "Show your greeting." },
-  { name: "delgreeting", description: "Clear your greeting." },
+  })),
   {
-    name: "setfarewell",
-    description: "Set your short farewell track.",
-    options: [option.string("track", "Track name", true, { maxLength: 15 })],
-  },
-  { name: "getfarewell", description: "Show your farewell." },
-  { name: "delfarewell", description: "Clear your farewell." },
-  {
-    name: "newplaylist",
-    description: "Create a playlist.",
-    options: [option.string("name", "Playlist name", true, { maxLength: 45 })],
-  },
-  {
-    name: "delplaylist",
-    description: "Delete an empty playlist.",
-    options: [option.string("name", "Playlist name", true, { maxLength: 45 })],
-  },
-  {
-    name: "addtoplaylist",
-    description: "Add tracks to one playlist.",
+    name: "playlist",
+    description: "Manage playlists.",
     options: [
-      option.string("playlist", "Playlist name", true, { maxLength: 45 }),
-      option.string("tracks", "Space-separated track names", true, { maxLength: 5000 }),
-    ],
-  },
-  {
-    name: "delfromplaylist",
-    description: "Remove tracks from one playlist.",
-    options: [
-      option.string("playlist", "Playlist name", true, { maxLength: 45 }),
-      option.string("tracks", "Space-separated track names", true, { maxLength: 5000 }),
-    ],
-  },
-  {
-    name: "addplayliststo",
-    description: "Add one track to several playlists.",
-    options: [
-      option.string("track", "Track name", true, { maxLength: 15 }),
-      option.string("playlists", "Space-separated playlist names", true, { maxLength: 5000 }),
-    ],
-  },
-  {
-    name: "delplaylistsfrom",
-    description: "Remove one track from several playlists.",
-    options: [
-      option.string("track", "Track name", true, { maxLength: 15 }),
-      option.string("playlists", "Space-separated playlist names", true, { maxLength: 5000 }),
+      option.string("action", "Choose an action", true, {
+        choices: ["new", "delete", "add", "remove", "list"].map((value) => ({ name: value, value })),
+      }),
+      option.string("name", "Playlist name", false, { maxLength: 45 }),
+      option.string("tracks", "Space-separated track names", false, { maxLength: 1500 }),
+      option.string("confirm", "Confirm deletion", false, { choices: [{ name: "Confirm", value: "yes" }] }),
     ],
   },
 ];
@@ -230,13 +193,9 @@ function sourceTokens(interaction: ChatInputCommandInteraction): string[] {
   const source = interaction.options.getString("source");
   const playlist = interaction.options.getString("playlist");
   const length = interaction.options.getInteger("length");
-  const tokens: string[] = [];
-  if (source) tokens.push(`source:${source}`);
-  if (playlist) tokens.push(`playlist:${playlist}`);
-  if (length !== null) {
-    if (!tokens.length) tokens.push("source:all_tracks");
-    tokens.push(String(length));
-  }
+  if (source && playlist) throw new Error("Choose a source or playlist, not both.");
+  const tokens = playlist ? ["playlist", playlist] : source && source !== "all" ? [source] : [];
+  if (length !== null) tokens.push(String(length));
   return tokens;
 }
 
@@ -244,8 +203,7 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
   const get = (name: string) => interaction.options.getString(name, true);
   switch (interaction.commandName) {
     case "p":
-    case "setfarewell":
-      return [get(interaction.commandName === "p" ? "track" : "track")];
+      return [get("track")];
     case "pr":
     case "list":
       return sourceTokens(interaction);
@@ -253,29 +211,26 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
       return [get("query"), `type:${interaction.options.getString("type") ?? "both"}`];
     case "raid":
       return [get("track"), String(interaction.options.getInteger("channel_number", true))];
-    case "upload":
-      return splitNames(interaction.options.getString("playlists"));
+    case "upload": {
+      const name = interaction.options.getString("name");
+      return name ? ["name", name] : [];
+    }
     case "help":
       return [interaction.options.getString("topic") ?? helpSelectors[0]];
-    case "setgreeting": {
+    case "greeting":
+    case "farewell": {
+      const action = get("action");
+      const name = interaction.options.getString("name");
       const type = interaction.options.getString("type");
-      const alias = type === "track" ? "file" : type;
-      return [get("name"), ...(alias ? [alias] : [])];
+      return [action, ...(type ? [type] : []), ...(name ? [name] : [])];
     }
-    case "getgreeting":
-    case "delgreeting":
-    case "getfarewell":
-    case "delfarewell":
-      return [];
-    case "newplaylist":
-    case "delplaylist":
-      return [get("name")];
-    case "addtoplaylist":
-    case "delfromplaylist":
-      return [get("playlist"), ...splitNames(get("tracks"))];
-    case "addplayliststo":
-    case "delplaylistsfrom":
-      return [get("track"), ...splitNames(get("playlists"))];
+    case "playlist": {
+      const action = get("action");
+      const name = interaction.options.getString("name");
+      const tracks = interaction.options.getString("tracks");
+      const confirm = interaction.options.getString("confirm");
+      return [action, ...(name ? [name] : []), ...splitNames(tracks), ...(confirm ? ["--confirm"] : [])];
+    }
     default:
       return [];
   }

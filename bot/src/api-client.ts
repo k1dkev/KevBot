@@ -22,6 +22,7 @@ export type ApiFailure =
 export interface ApiRequest<T> {
   method?: ApiMethod;
   json?: unknown;
+  formData?: FormData;
   query?: Record<string, string | number | boolean | undefined>;
   schema: z.ZodType<T>;
   signal?: AbortSignal;
@@ -176,6 +177,7 @@ export class BotApiClient {
         method: options.method,
         query: options.query,
         json: options.json,
+        body: options.formData,
         signal: options.signal,
         headers: { Authorization: `Bearer ${token.value}` },
         parse: parseSchema(options.schema),

@@ -45,7 +45,7 @@ test("slash command is acknowledged privately and dispatch receives actor, voice
     guild: { voiceStates: { cache: new Map([["1234567890123456789", { channelId: "4444567890123456789" }]]) } },
     options: {
       getString(name) {
-        return name === "playlists" ? "mix backup" : null;
+        return name === "name" ? "sample" : null;
       },
       getInteger() {
         return null;
@@ -77,7 +77,7 @@ test("slash command is acknowledged privately and dispatch receives actor, voice
   assert.equal(calls[1].method, "edit");
   assert.match(calls[1].content, /Uploaded clip/);
   assert.equal(received[0].commandName, "upload");
-  assert.deepEqual(received[0].tokens, ["mix", "backup"]);
+  assert.deepEqual(received[0].tokens, ["name", "sample"]);
   assert.equal(received[0].authorDiscordId, interaction.user.id);
   assert.equal(received[0].voiceChannelId, "4444567890123456789");
   assert.deepEqual(received[0].attachments, [attachment]);
