@@ -1,3 +1,5 @@
+import { preferenceCommands } from "./preference-commands.js";
+import { listLibrary } from "./list-command.js";
 import type { BotApiClient } from "./api-client.js";
 import { PlaybackError, type PlaybackPool, type PlaybackService } from "./playback.js";
 import {
@@ -9,14 +11,15 @@ import {
 } from "./library-commands.js";
 export const helpSelectors = ["kb", "kevbot", "kev-bot"] as const;
 export const greetingTypes: Readonly<Record<string, "track" | "playlist">> = {
-  file: "track",
-  audio: "track",
-  clip: "track",
-  audioclip: "track",
+  track: "track",
   playlist: "playlist",
 };
-const rankedSources = new Set(["most_played", "play_history", "upload_history"]);
-const namedSources = new Set(["all_tracks", "most_played", "my_uploads", "play_history", "upload_history"]);
+const sourceNames = {
+  mostplayed: "most_played",
+  myuploads: "my_uploads",
+  playhistory: "play_history",
+  uploadhistory: "upload_history",
+} as const;
 export interface ParsedArgs {
   tokens: string[];
   pool?: PlaybackPool;
@@ -65,24 +68,35 @@ const empty = (tokens: string[]) => {
   return { tokens };
 };
 function pool(tokens: string[]): ParsedArgs {
-  count(tokens, 0, 2);
-  const selector = tokens[0];
-  let selected: PlaybackPool = { type: "all_tracks" };
-  if (selector !== undefined) {
-    if (selector.startsWith("source:")) {
-      const source = selector.slice("source:".length);
-      if (!namedSources.has(source)) throw new UsageError("Use a supported typed source.");
-      selected = { type: source as "all_tracks" | "most_played" | "my_uploads" | "play_history" | "upload_history" };
-    } else {
-      const playlistName = selector.startsWith("playlist:") ? selector.slice("playlist:".length) : selector;
-      name(playlistName, 45);
-      selected = { type: "playlist", name: playlistName };
-    }
+  const [action, ...rest] = tokens;
+  if (!action) return { tokens, pool: { type: "all_tracks" } };
+  if (action === "playlist") {
+    count(rest, 1);
+    name(rest[0], 45);
+    return { tokens, pool: { type: "playlist", name: rest[0]! } };
   }
-  const bounded = selected.type !== "playlist" && rankedSources.has(selected.type);
-  if (tokens[1] !== undefined && (!bounded || !/^[1-9]\d*$/.test(tokens[1]) || Number(tokens[1]) > 100))
-    throw new UsageError("Only ranked/history sources accept a length from 1 through 100.");
-  return { tokens, pool: selected, ...(bounded ? { limit: Number(tokens[1] ?? 25) } : {}) };
+  if (!Object.hasOwn(sourceNames, action))
+    throw new UsageError("Use playlist, mostplayed, myuploads, playhistory, or uploadhistory.");
+  const type = sourceNames[action as keyof typeof sourceNames];
+  const bounded = type !== "my_uploads";
+  count(rest, 0, bounded ? 1 : 0);
+  if (rest[0] !== undefined && (!/^[1-9]\d*$/.test(rest[0]) || Number(rest[0]) > 100))
+    throw new UsageError("Length must be from 1 through 100.");
+  return { tokens, pool: { type }, ...(bounded ? { limit: Number(rest[0] ?? 25) } : {}) };
+}
+function preference(tokens: string[]): ParsedArgs {
+  const [action, ...args] = tokens;
+  if (action === "get" || action === "clear") {
+    count(args, 0);
+    return { tokens };
+  }
+  if (action !== "set") throw new UsageError("Use set, get, or clear.");
+  count(args, 1, 2);
+  const explicit = args.length === 2 ? args[0] : undefined;
+  if (explicit && explicit !== "track" && explicit !== "playlist") throw new UsageError("Choose track or playlist.");
+  const value = args.at(-1);
+  name(value, explicit === "track" ? 15 : 45);
+  return { tokens, greetingType: explicit as "track" | "playlist" | undefined };
 }
 const playlistCommand = (tokens: string[]): ParsedArgs => {
   const [action, ...args] = tokens;
@@ -132,7 +146,7 @@ export const commands: readonly CommandDefinition[] = [
   },
   {
     name: "pr",
-    usage: "pr![source:<type>|playlist:<name>] [length]",
+    usage: "pr![playlist <name>|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
     description: "Play a random track from a typed source or named playlist.",
     guildOnly: true,
     validate: pool,
@@ -172,7 +186,14 @@ export const commands: readonly CommandDefinition[] = [
       });
     },
   },
-  pending("list", "list![source:<type>|playlist:<name>] [length]", "List tracks, playlists or history.", 161, pool),
+  {
+    name: "list",
+    usage: "list![playlist <name>|playlists|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
+    description: "List tracks, playlists, or history.",
+    guildOnly: false,
+    validate: (tokens) => (tokens[0] === "playlists" ? (count(tokens, 1), { tokens }) : pool(tokens)),
+    execute: (context) => (context.args.tokens[0] === "playlists" ? listPlaylists(context) : listLibrary(context)),
+  },
   pending(
     "upload",
     "upload![playlist ...] + MP3 attachment",
@@ -197,24 +218,25 @@ export const commands: readonly CommandDefinition[] = [
       return { tokens };
     },
   },
-  pending(
-    "setgreeting",
-    "setgreeting!name [file|audio|clip|audioclip|playlist]",
-    "Set your track/playlist greeting.",
-    162,
-    (tokens) => {
-      count(tokens, 1, 2);
-      const type = tokens[1] === undefined ? undefined : greetingTypes[tokens[1]];
-      if (tokens[1] !== undefined && !type) throw new UsageError("Unknown greeting type alias.");
-      name(tokens[0], type === "track" ? 15 : 45);
-      return { tokens, greetingType: type };
+  ...(["greeting", "farewell"] as const).map((kind): CommandDefinition => ({
+    name: kind,
+    usage: `${kind}!set [track|playlist] <name> | ${kind}!get | ${kind}!clear`,
+    description: `Manage your ${kind}.`,
+    guildOnly: false,
+    validate: preference,
+    execute: (context) => {
+      const [action, ...args] = context.args.tokens;
+      const selected = { ...context, args: { ...context.args, tokens: action === "set" ? [args.at(-1)!] : [] } };
+      if (kind === "greeting") {
+        if (action === "set") return preferenceCommands.setGreeting(selected);
+        if (action === "get") return preferenceCommands.getGreeting(selected);
+        return preferenceCommands.deleteGreeting(selected);
+      }
+      if (action === "set") return preferenceCommands.setFarewell(selected);
+      if (action === "get") return preferenceCommands.getFarewell(selected);
+      return preferenceCommands.deleteFarewell(selected);
     },
-  ),
-  pending("getgreeting", "getgreeting!", "Show your greeting.", 162, empty),
-  pending("delgreeting", "delgreeting!", "Clear your greeting.", 162, empty),
-  pending("setfarewell", "setfarewell!clip", "Set your farewell (strictly below 4 seconds).", 162, track),
-  pending("getfarewell", "getfarewell!", "Show your farewell.", 162, empty),
-  pending("delfarewell", "delfarewell!", "Clear your farewell.", 162, empty),
+  })),
   {
     name: "playlist",
     usage: "playlist!new|delete|add|remove|list ...",
@@ -256,10 +278,10 @@ export function renderHelp(prefix: string): string {
       (command) =>
         `${command.name} — ${command.execute ? "implemented" : `not implemented (#${command.followup})`}${command.guildOnly ? "; guild only" : "; DM or guild"}\n${prefix}${command.usage}\n${command.description}`,
     ),
-    "Special sources use source:all_tracks, source:most_played, source:my_uploads, source:play_history, or source:upload_history.",
-    "Select a playlist by name or playlist:<name>; names are never reserved for special sources.",
+    "Random and list sources: playlist <name>, mostplayed, myuploads, playhistory, uploadhistory.",
+    "Use playlist <name> to select a playlist; names are not reserved.",
     "Ranked/history defaults are 25, maximum 100. Tracks and playlists named allcats or all are ordinary names.",
-    "Greeting types: file/audio/clip/audioclip or playlist.",
+    "Set a greeting or farewell by unique name, or specify track or playlist before the name.",
   ].join("\n\n");
 }
 
