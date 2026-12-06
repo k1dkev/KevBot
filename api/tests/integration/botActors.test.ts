@@ -104,7 +104,7 @@ describe("bot actor boundary", () => {
 });
 
 describe("shared playlist policy", () => {
-  it("allows shared additions, creator/moderator removals, and only empty deletion", async () => {
+  it("allows shared additions, authorized deletion, and membership restoration", async () => {
     const playlist = (
       await request(app)
         .post("/v1/playlists")

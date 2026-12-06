@@ -151,7 +151,7 @@ export function playlistsServiceFactory(db: KevbotDb, authorizationService: Auth
     }
 
     return await db.transaction().execute(async (trx) => {
-      // All membership writes lock the parent, serializing against empty-only deletion.
+      // All membership writes lock the parent, serializing against deletion.
       const playlist = await trx
         .selectFrom("playlists")
         .selectAll()

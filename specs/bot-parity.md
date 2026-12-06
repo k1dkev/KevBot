@@ -64,7 +64,7 @@ are exact registry names; examples omit the configured prefix.
 | `getfarewell` | `getfarewell!` | Show own farewell and useful missing-reference warnings | Farewell GET exists |
 | `delfarewell` | `delfarewell!` | Clear own farewell | PUT with null references exists |
 | `newplaylist` | `newplaylist!name` | Create a uniquely named playlist | Playlist POST exists |
-| `delplaylist` | `delplaylist!name` | Delete an empty playlist; creator or Moderator/Admin permission | Playlist DELETE and role policy in #181 |
+| `playlist` | `playlist!delete name [--confirm]` | Delete a playlist; creator or Moderator/Admin permission; confirmation for populated playlists | Playlist DELETE and role policy in #181 |
 | `addtoplaylist` | `addtoplaylist!playlist track1 track2` | Add multiple tracks to one playlist; collaborative additions; per-item outcomes | Playlist membership API exists; command adapter needed |
 | `delfromplaylist` | `delfromplaylist!playlist track1 track2` | Remove multiple tracks from one playlist; creator or Moderator/Admin; per-item outcomes | Playlist membership API and role policy in #181 |
 | `addplayliststo` | `addplayliststo!track playlist1 playlist2` | Add one track to multiple playlists; partial results | Multiple playlist membership operations needed |
