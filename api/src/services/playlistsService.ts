@@ -68,7 +68,7 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
     return await getPlaylistById(id);
   };
 
-  const deletePlaylist = async (id: number, req_user_id: number) => {
+  const deletePlaylist = async (id: number, req_user_id: number, requireEmpty = false) => {
     return db.transaction().execute(async (trx) => {
       const playlist = await trx
         .selectFrom("playlists")
@@ -78,12 +78,14 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
         .executeTakeFirst();
       if (!playlist) throw Boom.notFound("Playlist not found");
       await removalPermissionCheck(playlist, req_user_id);
-      const member = await trx
-        .selectFrom("playlist_tracks")
-        .select("track_id")
-        .where("playlist_id", "=", id)
-        .executeTakeFirst();
-      if (member) throw Boom.conflict("Playlist must be empty before deletion");
+      if (requireEmpty && !playlist.deleted_at) {
+        const member = await trx
+          .selectFrom("playlist_tracks")
+          .select("track_id")
+          .where("playlist_id", "=", id)
+          .executeTakeFirst();
+        if (member) throw Boom.conflict("Playlist must be empty before deletion");
+      }
       await trx
         .updateTable("playlists")
         .set({ deleted_at: new Date() })
@@ -143,7 +145,7 @@ export function playlistsServiceFactory(db: KevbotDb, config: Config) {
     }
 
     return await db.transaction().execute(async (trx) => {
-      // All membership writes lock the parent, serializing against empty-only deletion.
+      // All membership writes lock the parent, serializing against deletion.
       const playlist = await trx
         .selectFrom("playlists")
         .selectAll()

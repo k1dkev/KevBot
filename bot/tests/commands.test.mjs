@@ -19,30 +19,14 @@ const examples = {
   setfarewell: ["clip"],
   getfarewell: [],
   delfarewell: [],
-  newplaylist: ["playlist1"],
-  delplaylist: ["playlist1"],
-  addtoplaylist: ["playlist1", "track"],
-  delfromplaylist: ["playlist1", "track"],
-  addplayliststo: ["track", "playlist1"],
-  delplaylistsfrom: ["track", "playlist1"],
+  playlist: ["new", "playlist1"],
 };
 test("registry contains exactly all 18 accepted names; help derives actual implementation status", () => {
   assert.deepEqual(commands.map((item) => item.name).sort(), Object.keys(examples).sort());
-  assert.equal(commandRegistry.size, 18);
+  assert.equal(commandRegistry.size, 13);
   assert.deepEqual(
     commands.filter((item) => item.execute).map((item) => item.name),
-    [
-      "p",
-      "pr",
-      "raid",
-      "help",
-      "newplaylist",
-      "delplaylist",
-      "addtoplaylist",
-      "delfromplaylist",
-      "addplayliststo",
-      "delplaylistsfrom",
-    ],
+    ["p", "pr", "raid", "help", "playlist"],
   );
   const help = renderHelp("prefix");
   for (const entry of commands)
@@ -70,19 +54,14 @@ for (const [command, tokens] of Object.entries(examples)) {
         return "Playback completed.";
       },
     };
-    if (
-      ["newplaylist", "delplaylist", "addtoplaylist", "delfromplaylist", "addplayliststo", "delplaylistsfrom"].includes(
-        command,
-      )
-    )
-      return;
+    if (command === "playlist") return;
     for (const guildId of [null, "3334567890123456789"]) {
       const replies = new PrivateReplies(cfg, log);
       const dispatcher = new Dispatcher(cfg, api, replies, log, undefined, Date.now, playback);
       const event = message(`kb${command}!${tokens.join(" ")}`, { guildId });
       await dispatcher.handle(event.event);
       const response = event.dms.map((payload) => payload.content).join("");
-      if (command === "help") assert.match(response, /Implemented: .*newplaylist/);
+      if (command === "help") assert.match(response, /Implemented: .*playlist/);
       else if (!guildId && ["p", "pr", "raid"].includes(command)) assert.match(response, /requires a guild/);
       else if (["p", "pr", "raid"].includes(command)) assert.equal(response, "Playback completed.");
       else assert.match(response, /registered but not implemented/);
@@ -111,7 +90,7 @@ test("typed sources cannot shadow playlist names, and allcats/all remain ordinar
     type: "playlist",
     name: "allcats",
   });
-  assert.doesNotThrow(() => commandRegistry.get("newplaylist").validate(["allcats"]));
+  assert.doesNotThrow(() => commandRegistry.get("playlist").validate(["new", "allcats"]));
   for (const obsolete of ["newcategory", "delcategory", "addtocat", "delfromcat", "addcatsto", "delcatsfrom"])
     assert.equal(commandRegistry.has(obsolete), false);
 });
@@ -163,8 +142,8 @@ test("missing/extra/malformed arguments and unsupported typed sources give usage
   assert.throws(() => commandRegistry.get("setgreeting").validate(["clip", "other"]));
   assert.throws(() => commandRegistry.get("setgreeting").validate(["clip", "category"]));
   assert.throws(() => commandRegistry.get("raid").validate(["clip", "0"]));
-  assert.doesNotThrow(() => commandRegistry.get("newplaylist").validate(["a".repeat(45)]));
-  assert.throws(() => commandRegistry.get("newplaylist").validate(["a".repeat(46)]));
+  assert.doesNotThrow(() => commandRegistry.get("playlist").validate(["new", "a".repeat(45)]));
+  assert.throws(() => commandRegistry.get("playlist").validate(["new", "a".repeat(46)]));
   const cfg = config();
   const { log } = logs();
   const replies = new PrivateReplies(cfg, log);

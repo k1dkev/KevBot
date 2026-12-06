@@ -124,7 +124,19 @@ describe("shared playlist policy", () => {
       .send({ track_ids: [40] })
       .expect(403);
     for (const actor of [owner, master])
-      await request(app).delete(`/v1/playlists/${playlist.id}`).auth(actor, { type: "bearer" }).expect(409);
+      await request(app)
+        .delete(`/v1/playlists/${playlist.id}?require_empty=true`)
+        .auth(actor, { type: "bearer" })
+        .expect(409);
+    await request(app).delete(`/v1/playlists/${playlist.id}`).auth(unrelated, { type: "bearer" }).expect(403);
+    await request(app).delete(`/v1/playlists/${playlist.id}`).auth(owner, { type: "bearer" }).expect(200);
+    await request(app)
+      .patch(`/v1/playlists/${playlist.id}/restore`)
+      .auth(owner, { type: "bearer" })
+      .send({})
+      .expect(200);
+    const restored = await request(app).get(`/v1/playlists/${playlist.id}/tracks`).expect(200);
+    expect(restored.body.some((track: { id: number }) => track.id === 40)).toBe(true);
     await request(app)
       .delete(`/v1/playlists/${playlist.id}/tracks`)
       .auth(master, { type: "bearer" })

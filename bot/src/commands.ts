@@ -1,12 +1,11 @@
 import type { BotApiClient } from "./api-client.js";
 import { PlaybackError, type PlaybackPool, type PlaybackService } from "./playback.js";
 import {
-  addTrackToPlaylists,
   addTracksToPlaylist,
   createPlaylist,
   deletePlaylist,
-  removeTrackFromPlaylists,
   removeTracksFromPlaylist,
+  listPlaylists,
 } from "./library-commands.js";
 export const helpSelectors = ["kb", "kevbot", "kev-bot"] as const;
 export const greetingTypes: Readonly<Record<string, "track" | "playlist">> = {
@@ -85,15 +84,23 @@ function pool(tokens: string[]): ParsedArgs {
     throw new UsageError("Only ranked/history sources accept a length from 1 through 100.");
   return { tokens, pool: selected, ...(bounded ? { limit: Number(tokens[1] ?? 25) } : {}) };
 }
-const membership = (playlistFirst: boolean) => (tokens: string[]) => {
-  count(tokens, 2, 100);
-  if (playlistFirst) {
-    playlist(tokens.slice(0, 1));
-    tokens.slice(1).forEach((item) => name(item, 15));
-  } else {
-    name(tokens[0], 15);
-    tokens.slice(1).forEach((item) => playlist([item]));
+const playlistCommand = (tokens: string[]): ParsedArgs => {
+  const [action, ...args] = tokens;
+  if (action === "list") {
+    count(args, 0);
+    return { tokens };
   }
+  if (action === "new") playlist(args);
+  else if (action === "delete") {
+    count(args, 1, 2);
+    playlist(args.slice(0, 1));
+    if (args[1] !== undefined && args[1] !== "--confirm")
+      throw new UsageError("Use --confirm to delete a populated playlist.");
+  } else if (action === "add" || action === "remove") {
+    count(args, 2, 100);
+    playlist(args.slice(0, 1));
+    args.slice(1).forEach((item) => name(item, 15));
+  } else throw new UsageError("Use playlist!new, delete, add, remove, or list.");
   return { tokens };
 };
 const pending = (
@@ -209,52 +216,29 @@ export const commands: readonly CommandDefinition[] = [
   pending("getfarewell", "getfarewell!", "Show your farewell.", 162, empty),
   pending("delfarewell", "delfarewell!", "Clear your farewell.", 162, empty),
   {
-    name: "newplaylist",
-    usage: "newplaylist!name",
-    description: "Create a playlist.",
+    name: "playlist",
+    usage: "playlist!new|delete|add|remove|list ...",
+    description: "Manage playlists. Delete populated playlists with --confirm.",
     guildOnly: false,
-    validate: playlist,
-    execute: createPlaylist,
-  },
-  {
-    name: "delplaylist",
-    usage: "delplaylist!name",
-    description: "Delete an empty playlist with API permission checks.",
-    guildOnly: false,
-    validate: playlist,
-    execute: deletePlaylist,
-  },
-  {
-    name: "addtoplaylist",
-    usage: "addtoplaylist!playlist track [track ...]",
-    description: "Add tracks to one playlist.",
-    guildOnly: false,
-    validate: membership(true),
-    execute: addTracksToPlaylist,
-  },
-  {
-    name: "delfromplaylist",
-    usage: "delfromplaylist!playlist track [track ...]",
-    description: "Remove tracks with API permission checks.",
-    guildOnly: false,
-    validate: membership(true),
-    execute: removeTracksFromPlaylist,
-  },
-  {
-    name: "addplayliststo",
-    usage: "addplayliststo!track playlist [playlist ...]",
-    description: "Add one track to playlists.",
-    guildOnly: false,
-    validate: membership(false),
-    execute: addTrackToPlaylists,
-  },
-  {
-    name: "delplaylistsfrom",
-    usage: "delplaylistsfrom!track playlist [playlist ...]",
-    description: "Remove a track from playlists with API permission checks.",
-    guildOnly: false,
-    validate: membership(false),
-    execute: removeTrackFromPlaylists,
+    validate: playlistCommand,
+    execute: (context) => {
+      const [action, ...tokens] = context.args.tokens;
+      const selected = { ...context, args: { ...context.args, tokens } };
+      switch (action) {
+        case "new":
+          return createPlaylist(selected);
+        case "delete":
+          return deletePlaylist(selected);
+        case "add":
+          return addTracksToPlaylist(selected);
+        case "remove":
+          return removeTracksFromPlaylist(selected);
+        case "list":
+          return listPlaylists(selected);
+        default:
+          throw new UsageError("Unknown playlist action.");
+      }
+    },
   },
 ];
 export const commandRegistry: ReadonlyMap<string, CommandDefinition> = new Map(

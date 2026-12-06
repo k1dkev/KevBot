@@ -1080,10 +1080,16 @@ paths:
           $ref: "#/components/responses/NotFound"
     delete:
       summary: Soft delete a playlist.
-      description: Creator or configured master only. The playlist must have no memberships (409 otherwise).
+      description: Creator or configured master only. Soft deletion preserves tracks and memberships for restoration.
       security:
         - bearerAuth: []
       parameters:
+        - in: query
+          name: require_empty
+          description: When true, reject populated playlists with 409. The check is atomic with deletion.
+          schema:
+            type: boolean
+            default: false
         - in: path
           name: id
           schema:
@@ -1096,6 +1102,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Playlist"
+        "409":
+          description: The playlist has memberships and require_empty is true.
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
