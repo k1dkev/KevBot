@@ -1,24 +1,25 @@
+import { preferenceCommands } from "./preference-commands.js";
+import { listLibrary } from "./list-command.js";
 import type { BotApiClient } from "./api-client.js";
 import { PlaybackError, type PlaybackPool, type PlaybackService } from "./playback.js";
-import { preferenceCommands } from "./preference-commands.js";
 import {
-  addTrackToPlaylists,
   addTracksToPlaylist,
   createPlaylist,
   deletePlaylist,
-  removeTrackFromPlaylists,
   removeTracksFromPlaylist,
+  listPlaylists,
 } from "./library-commands.js";
 export const helpSelectors = ["kb", "kevbot", "kev-bot"] as const;
 export const greetingTypes: Readonly<Record<string, "track" | "playlist">> = {
-  file: "track",
-  audio: "track",
-  clip: "track",
-  audioclip: "track",
+  track: "track",
   playlist: "playlist",
 };
-const rankedSources = new Set(["most_played", "play_history", "upload_history"]);
-const namedSources = new Set(["all_tracks", "most_played", "my_uploads", "play_history", "upload_history"]);
+const sourceNames = {
+  mostplayed: "most_played",
+  myuploads: "my_uploads",
+  playhistory: "play_history",
+  uploadhistory: "upload_history",
+} as const;
 export interface ParsedArgs {
   tokens: string[];
   pool?: PlaybackPool;
@@ -67,34 +68,53 @@ const empty = (tokens: string[]) => {
   return { tokens };
 };
 function pool(tokens: string[]): ParsedArgs {
-  count(tokens, 0, 2);
-  const selector = tokens[0];
-  let selected: PlaybackPool = { type: "all_tracks" };
-  if (selector !== undefined) {
-    if (selector.startsWith("source:")) {
-      const source = selector.slice("source:".length);
-      if (!namedSources.has(source)) throw new UsageError("Use a supported typed source.");
-      selected = { type: source as "all_tracks" | "most_played" | "my_uploads" | "play_history" | "upload_history" };
-    } else {
-      const playlistName = selector.startsWith("playlist:") ? selector.slice("playlist:".length) : selector;
-      name(playlistName, 45);
-      selected = { type: "playlist", name: playlistName };
-    }
+  const [action, ...rest] = tokens;
+  if (!action) return { tokens, pool: { type: "all_tracks" } };
+  if (action === "playlist") {
+    count(rest, 1);
+    name(rest[0], 45);
+    return { tokens, pool: { type: "playlist", name: rest[0]! } };
   }
-  const bounded = selected.type !== "playlist" && rankedSources.has(selected.type);
-  if (tokens[1] !== undefined && (!bounded || !/^[1-9]\d*$/.test(tokens[1]) || Number(tokens[1]) > 100))
-    throw new UsageError("Only ranked/history sources accept a length from 1 through 100.");
-  return { tokens, pool: selected, ...(bounded ? { limit: Number(tokens[1] ?? 25) } : {}) };
+  if (!Object.hasOwn(sourceNames, action))
+    throw new UsageError("Use playlist, mostplayed, myuploads, playhistory, or uploadhistory.");
+  const type = sourceNames[action as keyof typeof sourceNames];
+  const bounded = type !== "my_uploads";
+  count(rest, 0, bounded ? 1 : 0);
+  if (rest[0] !== undefined && (!/^[1-9]\d*$/.test(rest[0]) || Number(rest[0]) > 100))
+    throw new UsageError("Length must be from 1 through 100.");
+  return { tokens, pool: { type }, ...(bounded ? { limit: Number(rest[0] ?? 25) } : {}) };
 }
-const membership = (playlistFirst: boolean) => (tokens: string[]) => {
-  count(tokens, 2, 100);
-  if (playlistFirst) {
-    playlist(tokens.slice(0, 1));
-    tokens.slice(1).forEach((item) => name(item, 15));
-  } else {
-    name(tokens[0], 15);
-    tokens.slice(1).forEach((item) => playlist([item]));
+function preference(tokens: string[]): ParsedArgs {
+  const [action, ...args] = tokens;
+  if (action === "get" || action === "clear") {
+    count(args, 0);
+    return { tokens };
   }
+  if (action !== "set") throw new UsageError("Use set, get, or clear.");
+  count(args, 1, 2);
+  const explicit = args.length === 2 ? args[0] : undefined;
+  if (explicit && explicit !== "track" && explicit !== "playlist") throw new UsageError("Choose track or playlist.");
+  const value = args.at(-1);
+  name(value, explicit === "track" ? 15 : 45);
+  return { tokens, greetingType: explicit as "track" | "playlist" | undefined };
+}
+const playlistCommand = (tokens: string[]): ParsedArgs => {
+  const [action, ...args] = tokens;
+  if (action === "list") {
+    count(args, 0);
+    return { tokens };
+  }
+  if (action === "new") playlist(args);
+  else if (action === "delete") {
+    count(args, 1, 2);
+    playlist(args.slice(0, 1));
+    if (args[1] !== undefined && args[1] !== "--confirm")
+      throw new UsageError("Use --confirm to delete a populated playlist.");
+  } else if (action === "add" || action === "remove") {
+    count(args, 2, 100);
+    playlist(args.slice(0, 1));
+    args.slice(1).forEach((item) => name(item, 15));
+  } else throw new UsageError("Use playlist!new, delete, add, remove, or list.");
   return { tokens };
 };
 const pending = (
@@ -126,7 +146,7 @@ export const commands: readonly CommandDefinition[] = [
   },
   {
     name: "pr",
-    usage: "pr![source:<type>|playlist:<name>] [length]",
+    usage: "pr![playlist <name>|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
     description: "Play a random track from a typed source or named playlist.",
     guildOnly: true,
     validate: pool,
@@ -166,7 +186,14 @@ export const commands: readonly CommandDefinition[] = [
       });
     },
   },
-  pending("list", "list![source:<type>|playlist:<name>] [length]", "List tracks, playlists or history.", 161, pool),
+  {
+    name: "list",
+    usage: "list![playlist <name>|playlists|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
+    description: "List tracks, playlists, or history.",
+    guildOnly: false,
+    validate: (tokens) => (tokens[0] === "playlists" ? (count(tokens, 1), { tokens }) : pool(tokens)),
+    execute: (context) => (context.args.tokens[0] === "playlists" ? listPlaylists(context) : listLibrary(context)),
+  },
   pending(
     "upload",
     "upload![playlist ...] + MP3 attachment",
@@ -191,109 +218,49 @@ export const commands: readonly CommandDefinition[] = [
       return { tokens };
     },
   },
-  {
-    name: "setgreeting",
-    usage: "setgreeting!name [file|audio|clip|audioclip|playlist]",
-    description: "Set your track/playlist greeting.",
+  ...(["greeting", "farewell"] as const).map((kind): CommandDefinition => ({
+    name: kind,
+    usage: `${kind}!set [track|playlist] <name> | ${kind}!get | ${kind}!clear`,
+    description: `Manage your ${kind}.`,
     guildOnly: false,
-    execute: preferenceCommands.setGreeting,
-    validate: (tokens) => {
-      count(tokens, 1, 2);
-      const alias = tokens[1];
-      if (alias !== undefined && !Object.hasOwn(greetingTypes, alias))
-        throw new UsageError("Unknown greeting type alias.");
-      const type = alias === undefined ? undefined : greetingTypes[alias];
-      name(tokens[0], type === "track" ? 15 : 45);
-      return { tokens, greetingType: type };
+    validate: preference,
+    execute: (context) => {
+      const [action, ...args] = context.args.tokens;
+      const selected = { ...context, args: { ...context.args, tokens: action === "set" ? [args.at(-1)!] : [] } };
+      if (kind === "greeting") {
+        if (action === "set") return preferenceCommands.setGreeting(selected);
+        if (action === "get") return preferenceCommands.getGreeting(selected);
+        return preferenceCommands.deleteGreeting(selected);
+      }
+      if (action === "set") return preferenceCommands.setFarewell(selected);
+      if (action === "get") return preferenceCommands.getFarewell(selected);
+      return preferenceCommands.deleteFarewell(selected);
     },
-  },
+  })),
   {
-    name: "getgreeting",
-    usage: "getgreeting!",
-    description: "Show your greeting.",
+    name: "playlist",
+    usage: "playlist!new|delete|add|remove|list ...",
+    description: "Manage playlists. Delete populated playlists with --confirm.",
     guildOnly: false,
-    execute: preferenceCommands.getGreeting,
-    validate: empty,
-  },
-  {
-    name: "delgreeting",
-    usage: "delgreeting!",
-    description: "Clear your greeting.",
-    guildOnly: false,
-    execute: preferenceCommands.deleteGreeting,
-    validate: empty,
-  },
-  {
-    name: "setfarewell",
-    usage: "setfarewell!clip",
-    description: "Set your farewell using a clip shorter than 4 seconds.",
-    guildOnly: false,
-    execute: preferenceCommands.setFarewell,
-    validate: track,
-  },
-  {
-    name: "getfarewell",
-    usage: "getfarewell!",
-    description: "Show your farewell.",
-    guildOnly: false,
-    execute: preferenceCommands.getFarewell,
-    validate: empty,
-  },
-  {
-    name: "delfarewell",
-    usage: "delfarewell!",
-    description: "Clear your farewell.",
-    guildOnly: false,
-    execute: preferenceCommands.deleteFarewell,
-    validate: empty,
-  },
-  {
-    name: "newplaylist",
-    usage: "newplaylist!name",
-    description: "Create a playlist.",
-    guildOnly: false,
-    validate: playlist,
-    execute: createPlaylist,
-  },
-  {
-    name: "delplaylist",
-    usage: "delplaylist!name",
-    description: "Delete an empty playlist with API permission checks.",
-    guildOnly: false,
-    validate: playlist,
-    execute: deletePlaylist,
-  },
-  {
-    name: "addtoplaylist",
-    usage: "addtoplaylist!playlist track [track ...]",
-    description: "Add tracks to one playlist.",
-    guildOnly: false,
-    validate: membership(true),
-    execute: addTracksToPlaylist,
-  },
-  {
-    name: "delfromplaylist",
-    usage: "delfromplaylist!playlist track [track ...]",
-    description: "Remove tracks with API permission checks.",
-    guildOnly: false,
-    validate: membership(true),
-    execute: removeTracksFromPlaylist,
-  },
-  {
-    name: "addplayliststo",
-    usage: "addplayliststo!track playlist [playlist ...]",
-    description: "Add one track to playlists.",
-    guildOnly: false,
-    validate: membership(false),
-    execute: addTrackToPlaylists,
-  },
-  {
-    name: "delplaylistsfrom",
-    usage: "delplaylistsfrom!track playlist [playlist ...]",
-    description: "Remove a track from playlists with API permission checks.",
-    guildOnly: false,
-    validate: membership(false),
-    execute: removeTrackFromPlaylists,
+    validate: playlistCommand,
+    execute: (context) => {
+      const [action, ...tokens] = context.args.tokens;
+      const selected = { ...context, args: { ...context.args, tokens } };
+      switch (action) {
+        case "new":
+          return createPlaylist(selected);
+        case "delete":
+          return deletePlaylist(selected);
+        case "add":
+          return addTracksToPlaylist(selected);
+        case "remove":
+          return removeTracksFromPlaylist(selected);
+        case "list":
+          return listPlaylists(selected);
+        default:
+          throw new UsageError("Unknown playlist action.");
+      }
+    },
   },
 ];
 export const commandRegistry: ReadonlyMap<string, CommandDefinition> = new Map(
@@ -311,10 +278,10 @@ export function renderHelp(prefix: string): string {
       (command) =>
         `${command.name} — ${command.execute ? "implemented" : `not implemented (#${command.followup})`}${command.guildOnly ? "; guild only" : "; DM or guild"}\n${prefix}${command.usage}\n${command.description}`,
     ),
-    "Special sources use source:all_tracks, source:most_played, source:my_uploads, source:play_history, or source:upload_history.",
-    "Select a playlist by name or playlist:<name>; names are never reserved for special sources.",
+    "Random and list sources: playlist <name>, mostplayed, myuploads, playhistory, uploadhistory.",
+    "Use playlist <name> to select a playlist; names are not reserved.",
     "Ranked/history defaults are 25, maximum 100. Tracks and playlists named allcats or all are ordinary names.",
-    "Greeting types: file/audio/clip/audioclip or playlist.",
+    "Set a greeting or farewell by unique name, or specify track or playlist before the name.",
   ].join("\n\n");
 }
 
