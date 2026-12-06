@@ -49,6 +49,13 @@ disabled and synthetic values. It performs no Discord gateway login or deploymen
 
 ## Playback command selectors
 
+Playlist management uses `playlist!new <playlist>`, `playlist!list`,
+`playlist!add <playlist> <track> [track ...]`,
+`playlist!remove <playlist> <track> [track ...]`, and
+`playlist!delete <playlist> [--confirm]`. Deleting a populated playlist requires
+`--confirm`; its tracks and memberships are retained for restoration. The
+configured command prefix, if any, precedes `playlist`.
+
 `pr!` defaults to all active tracks. Virtual sources use an explicit
 `source:<type>` selector, for example `pr!source:most_played 25`. Supported types
 are `all_tracks`, `most_played`, `my_uploads`, `play_history`, and `upload_history`.
