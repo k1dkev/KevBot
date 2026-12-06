@@ -5,7 +5,13 @@ import { commandRegistry, greetingTypes } from "../dist/commands.js";
 import { actorId } from "./helpers.mjs";
 
 function run(name, tokens, request) {
-  const command = commandRegistry.get(name);
+  const kind = name.includes("greeting") ? "greeting" : "farewell";
+  const action = name.startsWith("set") ? "set" : name.startsWith("get") ? "get" : "clear";
+  const command = commandRegistry.get(kind);
+  tokens =
+    action === "set" && tokens.length === 2
+      ? [action, tokens[1] === "clip" ? "track" : tokens[1], tokens[0]]
+      : [action, ...tokens];
   assert.ok(command?.execute, `${name} should be implemented`);
   return command.execute({
     prefix: "kb",
@@ -56,7 +62,7 @@ test("setgreeting resolves exact names, uses the actor's self endpoint and refus
     }
     return greeting(6, null);
   });
-  assert.equal(exact, "Set your greeting to clip 'hello'.");
+  assert.match(exact, /Set your greeting to track 'hello'/);
   assert.deepEqual(exactCalls.at(-1).options.json, { greeting_track_id: 6, greeting_playlist_id: null });
 });
 
@@ -77,7 +83,7 @@ test("all accepted greeting aliases select the correct entity type and write mut
         ? { greeting_track_id: 5, greeting_playlist_id: null }
         : { greeting_track_id: null, greeting_playlist_id: 8 },
     );
-    assert.match(response, type === "track" ? /clip 'hello'/ : /playlist 'hello'/);
+    assert.match(response, type === "track" ? /track 'hello'/ : /playlist 'hello'/);
     assert.equal(
       calls.some((call) => call.path === (type === "track" ? "/v1/playlists" : "/v1/search")),
       false,
@@ -158,16 +164,16 @@ test("delgreeting and delfarewell clear their own preference fields through the 
 
 test("setfarewell accepts clips below four seconds and rejects four seconds or longer before writing", async () => {
   const calls = [];
-  const accepted = await run("setfarewell", ["short"], async (_actor, path, options) => {
+  const accepted = await run("setfarewell", ["short", "track"], async (_actor, path, options) => {
     calls.push({ path, options });
     if (path === "/v1/search") return { data: [{ type: "track", id: 5, name: "short", duration: 3.999 }] };
     return farewell(5, null);
   });
-  assert.equal(accepted, "Set your farewell to clip 'short'.");
+  assert.match(accepted, /Set your farewell to track 'short'/);
   assert.deepEqual(calls.at(-1).options.json, { farewell_track_id: 5, farewell_playlist_id: null });
 
   calls.length = 0;
-  const rejected = await run("setfarewell", ["long"], async (_actor, path) => {
+  const rejected = await run("setfarewell", ["long", "track"], async (_actor, path) => {
     calls.push(path);
     return { data: [{ type: "track", id: 6, name: "long", duration: 4 }] };
   });
@@ -208,4 +214,42 @@ test("getfarewell reports active, too-long, missing and empty settings", async (
     return [];
   });
   assert.match(emptyPlaylist, /is empty and cannot currently be used/);
+});
+
+test("farewell resolves names across tracks and playlists and accepts explicit playlist", async () => {
+  const command = commandRegistry.get("farewell");
+  const calls = [];
+  const request = async (_actor, path, options) => {
+    calls.push({ path, options });
+    if (path === "/v1/search") return { data: [{ type: "track", id: 5, name: "same", duration: 2 }] };
+    if (path === "/v1/playlists") return [playlist(8, "same")];
+    return farewell(null, 8);
+  };
+  const context = { authorDiscordId: actorId, guildId: null, api: { request }, prefix: "" };
+  const collision = await command.execute({ ...context, args: command.validate(["set", "same"]) });
+  assert.match(collision, /farewell!set track same/);
+  assert.equal(
+    calls.some(({ options }) => options.method === "PUT"),
+    false,
+  );
+  calls.length = 0;
+  const result = await command.execute({ ...context, args: command.validate(["set", "playlist", "same"]) });
+  assert.match(result, /playlist 'same'/);
+  assert.deepEqual(calls.at(-1).options.json, { farewell_track_id: null, farewell_playlist_id: 8 });
+  assert.match(result, /farewell!set playlist/);
+});
+
+test("farewell playlist reports the existing duration restriction without claiming success", async () => {
+  const command = commandRegistry.get("farewell");
+  const response = await command.execute({
+    args: command.validate(["set", "playlist", "mixed"]),
+    authorDiscordId: actorId,
+    api: {
+      request: async (_actor, path) => {
+        if (path === "/v1/playlists") return [playlist(8, "mixed")];
+        throw new ApiClientError("invalid", 400);
+      },
+    },
+  });
+  assert.match(response, /all tracks must be shorter than 4 seconds/);
 });

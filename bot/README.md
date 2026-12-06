@@ -56,13 +56,22 @@ Playlist management uses `playlist!new <playlist>`, `playlist!list`,
 `--confirm`; its tracks and memberships are retained for restoration. The
 configured command prefix, if any, precedes `playlist`.
 
-`pr!` defaults to all active tracks. Virtual sources use an explicit
-`source:<type>` selector, for example `pr!source:most_played 25`. Supported types
-are `all_tracks`, `most_played`, `my_uploads`, `play_history`, and `upload_history`.
-An ordinary selector such as `pr!allcats` selects a playlist by that exact name;
-`playlist:<name>` is an explicit equivalent. No playlist or track name is
-reserved for a virtual source. Playlist references use the shared API rather
-than a separate library resource model.
+`pr!` picks from all active tracks; `pr!playlist memes` picks from a named
+playlist. Other selections are `mostplayed`, `myuploads`, `playhistory`, and
+`uploadhistory`, e.g. `pr!mostplayed 10`. `list!` uses the same selections,
+including `list!playlist memes`; `list!playlists` lists playlist names. Ranked
+and history lengths default to 25 and are capped at 100. Full-library listing
+has a reply-size limit; a better browsing experience is planned separately.
+
+Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
+`farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
+resolves unique track or playlist names; disambiguate with `set track <name>`
+or `set playlist <name>`. Farewell playlists must currently be nonempty and
+contain only tracks shorter than four seconds. Automatic voice events are a
+separate follow-up.
+
+Set `COMMAND_PREFIX` to an empty string for unprefixed production commands. If
+unset, it defaults to `kb`.
 
 Voice playback uses the API's bounded audio stream and reports playback only
 after Discord's audio player reaches `Playing`. The voice adapter checks bot

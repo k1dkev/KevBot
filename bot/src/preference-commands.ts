@@ -77,7 +77,7 @@ async function setGreeting(context: PreferenceContext) {
   }
 
   if (trackId !== null && playlistId !== null)
-    return `Both a clip and playlist named '${name}' exist. Specify 'file' or 'playlist' to choose one.`;
+    return `Both a clip and playlist named '${name}' exist. Use greeting!set track ${name} or greeting!set playlist ${name}.`;
   if (trackId === null && playlistId === null) return `No clip or playlist named '${name}' was found.`;
 
   try {
@@ -91,7 +91,7 @@ async function setGreeting(context: PreferenceContext) {
       return `Playlist '${name}' must contain at least one clip before it can be a greeting.`;
     throw error;
   }
-  return `Set your greeting to ${trackId === null ? "playlist" : "clip"} '${name}'.`;
+  return `Set your greeting to ${trackId === null ? "playlist" : "track"} '${name}'. You can also use a playlist: greeting!set playlist <name>.`;
 }
 
 async function getGreeting(context: PreferenceContext) {
@@ -147,16 +147,27 @@ async function deleteGreeting(context: PreferenceContext) {
 
 async function setFarewell(context: PreferenceContext) {
   const [name] = context.args.tokens;
-  const track = await findTrack(context.api, context.authorDiscordId, name!);
-  if (!track) return `Clip '${name}' was not found.`;
-  if (track.duration >= 4)
-    return `Clip '${name}' is ${track.duration} seconds; farewell clips must be shorter than 4 seconds.`;
-  await context.api.request(context.authorDiscordId, "/v1/users/@me/farewell", {
-    method: "PUT",
-    json: { farewell_track_id: track.id, farewell_playlist_id: null },
-    schema: farewellSchema,
-  });
-  return `Set your farewell to clip '${name}'.`;
+  const track =
+    context.args.greetingType !== "playlist" ? await findTrack(context.api, context.authorDiscordId, name!) : undefined;
+  const playlist =
+    context.args.greetingType !== "track" ? await findPlaylist(context.api, context.authorDiscordId, name!) : undefined;
+  if (track && playlist)
+    return `Both a track and playlist named '${name}' exist. Use farewell!set track ${name} or farewell!set playlist ${name}.`;
+  if (!track && !playlist) return `No track or playlist named '${name}' was found.`;
+  if (track && track.duration >= 4)
+    return `Track '${name}' is ${track.duration} seconds; farewell tracks must be shorter than 4 seconds.`;
+  try {
+    await context.api.request(context.authorDiscordId, "/v1/users/@me/farewell", {
+      method: "PUT",
+      json: { farewell_track_id: track?.id ?? null, farewell_playlist_id: playlist?.id ?? null },
+      schema: farewellSchema,
+    });
+  } catch (error) {
+    if (playlist && error instanceof ApiClientError && error.status === 400)
+      return `Farewell playlist '${name}' must contain at least one track and all tracks must be shorter than 4 seconds.`;
+    throw error;
+  }
+  return `Set your farewell to ${playlist ? "playlist" : "track"} '${name}'. You can also use a playlist: farewell!set playlist <name>.`;
 }
 
 async function getFarewell(context: PreferenceContext) {
