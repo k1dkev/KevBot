@@ -1,3 +1,5 @@
+import { uploadTrack } from "./upload-commands.js";
+import type { CommandAttachment } from "./replies.js";
 import { preferenceCommands } from "./preference-commands.js";
 import { listLibrary } from "./list-command.js";
 import type { BotApiClient } from "./api-client.js";
@@ -42,6 +44,7 @@ export interface CommandDefinition {
     authorDiscordId: string;
     guildId: string | null;
     voiceChannelId: string | null;
+    attachments?: readonly CommandAttachment[];
     api: BotApiClient;
     playback?: PlaybackService;
   }): string | Promise<string>;
@@ -194,17 +197,20 @@ export const commands: readonly CommandDefinition[] = [
     validate: (tokens) => (tokens[0] === "playlists" ? (count(tokens, 1), { tokens }) : pool(tokens)),
     execute: (context) => (context.args.tokens[0] === "playlists" ? listPlaylists(context) : listLibrary(context)),
   },
-  pending(
-    "upload",
-    "upload![playlist ...] + MP3 attachment",
-    "Upload the first attachment through the API.",
-    161,
-    (tokens) => {
-      count(tokens, 0, 100);
-      tokens.forEach((item) => playlist([item]));
+  {
+    name: "upload",
+    usage: "upload![name <track>] + MP3 attachment",
+    description: "Upload an MP3, optionally specifying its track name.",
+    guildOnly: false,
+    execute: uploadTrack,
+    validate: (tokens) => {
+      if (!tokens.length) return { tokens };
+      count(tokens, 2);
+      if (tokens[0] !== "name") throw new UsageError("Use upload!name <track> with an MP3 attachment.");
+      name(tokens[1], 15);
       return { tokens };
     },
-  ),
+  },
   {
     name: "help",
     usage: "help!kb | help!kevbot | help!kev-bot",

@@ -1,11 +1,8 @@
 # KevBot Discord service
 
-This service is **not release-ready**. It implements exact-track, typed random,
-and raid playback plus playlist management (`newplaylist`, `delplaylist`,
-`addtoplaylist`, `delfromplaylist`, `addplayliststo`, and `delplaylistsfrom`)
-through the shared API. Uploads, greetings/farewells, automatic voice events,
-and full parity verification remain follow-up work. The first usable release
-still requires the full accepted command set.
+This service is **not release-ready**. It implements playback, playlist and
+greeting/farewell commands, automatic voice events, and uploads through the shared
+API. Full parity verification and the remaining release tasks are follow-up work.
 
 ## Local checks and development
 
@@ -48,6 +45,10 @@ CI builds the production image and runs help/configuration checks with networkin
 disabled and synthetic values. It performs no Discord gateway login or deployment.
 
 ## Playback command selectors
+
+Attach an MP3 to `upload!` to use its filename as the track name, or use
+`upload!name <track>` to supply a valid name. Add the uploaded track to a
+playlist separately with `playlist!add <playlist> <track>`.
 
 Playlist management uses `playlist!new <playlist>`, `playlist!list`,
 `playlist!add <playlist> <track> [track ...]`,

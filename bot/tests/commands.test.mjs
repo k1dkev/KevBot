@@ -22,7 +22,7 @@ test("registry contains exactly all 18 accepted names; help derives actual imple
   assert.equal(commandRegistry.size, 9);
   assert.deepEqual(
     commands.filter((item) => item.execute).map((item) => item.name),
-    ["p", "pr", "raid", "list", "help", "greeting", "farewell", "playlist"],
+    ["p", "pr", "raid", "list", "upload", "help", "greeting", "farewell", "playlist"],
   );
   const help = renderHelp("prefix");
   for (const entry of commands)
@@ -50,7 +50,7 @@ for (const [command, tokens] of Object.entries(examples)) {
         return "Playback completed.";
       },
     };
-    if (["playlist", "greeting", "farewell", "list"].includes(command)) return;
+    if (["playlist", "greeting", "farewell", "list", "upload"].includes(command)) return;
     for (const guildId of [null, "3334567890123456789"]) {
       const replies = new PrivateReplies(cfg, log);
       const dispatcher = new Dispatcher(cfg, api, replies, log, undefined, Date.now, playback);
