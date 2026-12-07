@@ -27,6 +27,7 @@ export interface ParsedArgs {
   tokens: string[];
   pool?: PlaybackPool;
   limit?: number;
+  page?: number;
   greetingType?: "track" | "playlist";
   trackName?: string;
   channelNumber?: number;
@@ -203,10 +204,24 @@ export const commands: readonly CommandDefinition[] = [
   },
   {
     name: "list",
-    usage: "list![playlist <name>|playlists|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
+    usage:
+      "list![playlist <name>|playlists|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]] [page:<number>]",
     description: "List tracks, playlists, or history.",
     guildOnly: false,
-    validate: (tokens) => (tokens[0] === "playlists" ? (count(tokens, 1), { tokens }) : pool(tokens)),
+    validate: (tokens) => {
+      const last = tokens.at(-1);
+      const match = last?.match(/^page:(\d+)$/);
+      const page = match ? Number(match[1]) : 1;
+      if (!Number.isSafeInteger(page) || page < 1 || page > 1000000)
+        throw new UsageError("Page must be from 1 through 1000000.");
+      const sourceTokens = match ? tokens.slice(0, -1) : tokens;
+      if (sourceTokens[0] === "playlists") {
+        count(sourceTokens, 1);
+        if (match) throw new UsageError("Playlist listing does not support pages yet.");
+        return { tokens: sourceTokens };
+      }
+      return { ...pool(sourceTokens), page };
+    },
     execute: (context) => (context.args.tokens[0] === "playlists" ? listPlaylists(context) : listLibrary(context)),
   },
   {

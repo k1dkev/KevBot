@@ -40,8 +40,7 @@ const poolResponseSchema = z.discriminatedUnion("kind", [
 ]);
 const playlistSchema = z.array(z.object({ id: z.number().int().positive(), name: z.string() }).passthrough());
 
-const pageSize = 100;
-const maxPages = 100;
+const pageSize = 25;
 const maxReplyCharacters = 16_000;
 const oversizedMessage =
   "This list is too large to fit in a Discord DM. Narrow the source or use a ranked/history length.";
@@ -120,34 +119,22 @@ export async function listLibrary(context: ListContext): Promise<string> {
   const bounded =
     resolved.source === "most_played" || resolved.source === "play_history" || resolved.source === "upload_history";
   const limit = bounded ? (context.args.limit ?? 25) : pageSize;
-  const rows: (z.infer<typeof trackItemSchema> | z.infer<typeof playEventSchema>)[] = [];
-  let kind: "tracks" | "play_events" | undefined;
-  let total = 0;
-  let offset = 0;
-  let pages = 0;
-  let estimatedCharacters = 0;
-
-  do {
-    if (pages >= maxPages) return "This source has too many entries to display in one request.";
-    const page = await fetchPage(context, resolved.source, offset, limit, resolved.playlistId);
-    if (kind !== undefined && page.kind !== kind) throw new Error("Library source response changed kind between pages");
-    kind = page.kind;
-    total = page.pagination.total;
-    estimatedCharacters += formatRows(page.kind, page.data, resolved.source).reduce(
-      (size, line) => size + line.length + 1,
-      0,
-    );
-    if (estimatedCharacters > maxReplyCharacters) return oversizedMessage;
-    rows.push(...page.data);
-    if (bounded) break;
-    if (!page.data.length && offset < total) throw new Error("Library source returned an empty page before its end");
-    offset += page.data.length;
-    pages++;
-  } while (offset < total);
-
-  const label = bounded ? `${resolved.title} (${rows.length} of ${total})` : `${resolved.title} (${total})`;
-  if (!rows.length) return `No entries in ${label}.`;
-  const lines = formatRows(kind!, rows, resolved.source);
-  const response = [`${label}:`, ...lines].join("\n");
+  const pageNumber = context.args.page ?? 1;
+  const offset = (pageNumber - 1) * limit;
+  const page = await fetchPage(context, resolved.source, offset, limit, resolved.playlistId);
+  const total = page.pagination.total;
+  if (!total) return `No entries in ${resolved.title} (0).`;
+  const totalPages = Math.ceil(total / limit);
+  if (pageNumber > totalPages)
+    return `Page ${pageNumber} is out of range for ${resolved.title}; there are ${totalPages} pages.`;
+  const lines = formatRows(page.kind, page.data, resolved.source).map((line, index) =>
+    line.replace(/^\d+\./, `${offset + index + 1}.`),
+  );
+  const label =
+    bounded && pageNumber === 1
+      ? `${resolved.title} (${page.data.length} of ${total})`
+      : `${resolved.title} (${total}; page ${pageNumber} of ${totalPages})`;
+  const hint = totalPages > 1 ? `\nUse page:<number> in text commands or the page option in /list to browse.` : "";
+  const response = [`${label}:`, ...lines].join("\n") + hint;
   return response.length <= maxReplyCharacters ? response : oversizedMessage;
 }

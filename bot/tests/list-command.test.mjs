@@ -29,30 +29,30 @@ function run(tokens, request) {
   });
 }
 
-test("default all-tracks list pages through the full source instead of silently stopping at page one", async () => {
+test("large lists fetch one page and allow browsing another", async () => {
   const calls = [];
-  const first = Array.from({ length: 100 }, (_, index) => track(index + 1, `track${index + 1}`));
-  const second = [track(101, "track101"), track(102, "track102")];
-  const response = await run([], async (actor, path, options) => {
-    calls.push({ actor, path, options });
-    assert.equal(path, "/v1/library/pools");
-    const offset = options.query.offset;
+  const request = async (_actor, _path, options) => {
+    calls.push(options.query);
+    const { offset, limit } = options.query;
     return {
       kind: "tracks",
-      data: offset === 0 ? first : second,
-      pagination: pagination(102, 100, offset),
+      data: Array.from({ length: 25 }, (_, i) => track(offset + i + 1, `track${offset + i + 1}`)),
+      pagination: pagination(2000, limit, offset),
     };
-  });
+  };
+  const first = await run([], request);
+  const second = await run(["page:2"], request);
   assert.deepEqual(
-    calls.map(({ actor, options }) => [actor, options.query]),
+    calls.map(({ limit, offset }) => ({ limit, offset })),
     [
-      [actorId, { source: "all_tracks", playlist_id: undefined, limit: 100, offset: 0 }],
-      [actorId, { source: "all_tracks", playlist_id: undefined, limit: 100, offset: 100 }],
+      { limit: 25, offset: 0 },
+      { limit: 25, offset: 25 },
     ],
   );
-  assert.match(response, /^all tracks \(102\):/);
-  assert.match(response, /1\. track1/);
-  assert.match(response, /102\. track102/);
+  assert.match(first, /page 1 of 80/);
+  assert.match(first, /page:<number>/);
+  assert.match(second, /26\. track26/);
+  assert.match(second, /page 2 of 80/);
 });
 
 test("playlist names resolve exactly to playlist IDs; special-looking names remain ordinary playlists", async () => {
@@ -71,10 +71,10 @@ test("playlist names resolve exactly to playlist IDs; special-looking names rema
   assert.deepEqual(calls[1].options.query, {
     source: "playlist",
     playlist_id: 44,
-    limit: 100,
+    limit: 25,
     offset: 0,
   });
-  assert.match(response, /^playlist 'allcats' \(1\):/);
+  assert.match(response, /^playlist 'allcats' \(1; page 1 of 1\):/);
   assert.match(response, /sample/);
 });
 
@@ -153,17 +153,13 @@ test("missing playlist and empty source return clear non-success feedback", asyn
   assert.equal(empty, "No entries in all tracks (0).");
 });
 
-test("a list that cannot fit in bounded private replies fails explicitly", async () => {
-  const data = Array.from({ length: 100 }, (_, index) => track(index + 1, "x".repeat(180)));
-  const response = await run([], async (_actor, _path, options) => {
-    const offset = options.query.offset;
-    return {
-      kind: "tracks",
-      data: offset === 0 ? data : data.slice(0, 60).map((row, index) => ({ ...row, id: index + 101 })),
-      pagination: pagination(160, 100, offset),
-    };
-  });
-  assert.match(response, /too large to fit in a Discord DM/);
+test("out-of-range pages explain the available range", async () => {
+  const response = await run(["page:5"], async (_actor, _path, options) => ({
+    kind: "tracks",
+    data: [],
+    pagination: pagination(26, options.query.limit, options.query.offset),
+  }));
+  assert.match(response, /out of range.*2 pages/);
 });
 
 test("list playlists uses the same playlist list operation", async () => {

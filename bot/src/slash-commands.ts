@@ -89,6 +89,7 @@ const commandSpecs: CommandSpec[] = [
       }),
       option.string("playlist", "Playlist name", false, { maxLength: 45 }),
       option.integer("length", "Ranked/history result length (1–100)", false, { minValue: 1, maxValue: 100 }),
+      option.integer("page", "Page number", false, { minValue: 1, maxValue: 1000000 }),
     ],
   },
   {
@@ -205,8 +206,13 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
     case "p":
       return [get("track")];
     case "pr":
-    case "list":
       return sourceTokens(interaction);
+    case "list": {
+      const tokens = sourceTokens(interaction);
+      const page = interaction.options.getInteger("page");
+      if (page != null) tokens.push(`page:${page}`);
+      return tokens;
+    }
     case "search":
       return [get("query"), `type:${interaction.options.getString("type") ?? "both"}`];
     case "raid":
