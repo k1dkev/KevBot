@@ -2,8 +2,10 @@ services:
   bot:
     profiles: [bot]
     build:
-      context: ..
-      dockerfile: bot/Dockerfile
+      context: .
+      dockerfile: Dockerfile
+      additional_contexts:
+        api_client: ../packages/api-client
       target: development
     init: true
     environment:

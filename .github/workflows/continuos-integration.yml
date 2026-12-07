@@ -24,8 +24,10 @@ jobs:
           cache-dependency-path: bot/package-lock.json
       - run: npm ci
       - run: npm test
-      - run: docker build --file "$GITHUB_WORKSPACE/bot/Dockerfile" --target production -t kevbot-bot:check "$GITHUB_WORKSPACE"
+      - run: docker build --build-context api_client="$GITHUB_WORKSPACE/packages/api-client" --target production -t kevbot-bot:check "$GITHUB_WORKSPACE/bot"
       - run: docker run --rm --network none kevbot-bot:check node dist/main.js --help
+      - run: docker build --build-context api_client="$GITHUB_WORKSPACE/packages/api-client" --target development -t kevbot-bot:dev-check "$GITHUB_WORKSPACE/bot"
+      - run: docker run --rm --network none kevbot-bot:dev-check npm test
       - name: Validate configuration without a gateway login
         run: |
           docker run --rm --network none \

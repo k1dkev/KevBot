@@ -23,7 +23,7 @@
 - `db/`: `docker compose -f db/docker-compose.yml up`; apply migrations sequentially.
 - `gcloud/`: `docker compose -f gcloud/docker-compose.yml up` (service listens on 4443).
 - `tools/`: `docker compose -f tools/docker-compose.dev.yml up`.
-- `bot/`: Discord service; its Docker build uses the repository root as context to include `packages/api-client/`.
+- `bot/`: Discord service; its Docker build uses `bot/` as its main context and supplies `packages/api-client/` as the `api_client` named context.
 
 ## Coding Practices
 

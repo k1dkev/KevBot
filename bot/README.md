@@ -27,8 +27,13 @@ listed in `.env.example`. The bot has no MySQL, Kysely, or GCS dependency and
 must not receive database or storage credentials.
 
 The bot and frontend install the private local `@kevbot/api-client` package from
-`../packages/api-client`. Build the bot image with the repository root as Docker
-context so that the package is available; Compose and CI already do this.
+`../packages/api-client`. The bot image uses `bot/` as its main Docker context
+and the shared package as a named context. Compose and CI supply both. For a
+manual production build from the repository root, run:
+
+```sh
+docker build --build-context api_client=./packages/api-client --target production -t kevbot-bot:check ./bot
+```
 
 ## Compose
 

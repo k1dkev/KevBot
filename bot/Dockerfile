@@ -1,13 +1,13 @@
 FROM node:22-alpine AS dependencies
 WORKDIR /bot
 RUN apk add --no-cache ffmpeg
-COPY bot/package*.json ./
-COPY packages/api-client /packages/api-client
+COPY package*.json ./
+COPY --from=api_client . /packages/api-client
 RUN npm ci
 
 FROM dependencies AS build
-COPY bot/tsconfig.json ./
-COPY bot/src ./src
+COPY tsconfig.json ./
+COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
 FROM node:22-alpine AS production
