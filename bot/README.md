@@ -26,6 +26,15 @@ Required runtime settings are `DISCORD_BOT_TOKEN`, `BOT_AUTH_API_KEY`, and
 listed in `.env.example`. The bot has no MySQL, Kysely, or GCS dependency and
 must not receive database or storage credentials.
 
+The bot and frontend install the private local `@kevbot/api-client` package from
+`../packages/api-client`. The bot image uses `bot/` as its main Docker context
+and the shared package as a named context. Compose and CI supply both. For a
+manual production build from the repository root, run:
+
+```sh
+docker build --build-context api_client=./packages/api-client --target production -t kevbot-bot:check ./bot
+```
+
 ## Compose
 
 The bot is behind the opt-in `bot` Compose profile. From the repository root,
