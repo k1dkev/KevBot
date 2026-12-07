@@ -10,7 +10,7 @@ export function requestLoggingFactory(root: AppLogger = logger): RequestHandler 
     const requestId = randomUUID();
     const log = root.child({ component: "http", requestId });
     const prefix =
-      req.originalUrl.match(/^\/v1\/(?:auth|bot|dev|users|tracks|playlists|search|plays|docs)(?=\/|[?#]|$)/)?.[0] ?? "";
+      req.originalUrl.match(/^\/v1\/(?:auth|bot|dev|users|admin|tracks|audio|playlists|search|plays|library|docs)(?=\/|[?#]|$)/)?.[0] ?? "";
     const started = performance.now();
     res.setHeader("X-Request-ID", requestId);
     let finished = false;
