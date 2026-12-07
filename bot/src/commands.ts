@@ -1,3 +1,4 @@
+import { searchLibrary } from "./search-command.js";
 import { uploadTrack } from "./upload-commands.js";
 import type { CommandAttachment } from "./replies.js";
 import { preferenceCommands } from "./preference-commands.js";
@@ -29,6 +30,8 @@ export interface ParsedArgs {
   greetingType?: "track" | "playlist";
   trackName?: string;
   channelNumber?: number;
+  searchQuery?: string;
+  searchType?: "both" | "tracks" | "playlists";
 }
 export class UsageError extends Error {}
 export interface CommandDefinition {
@@ -40,6 +43,7 @@ export interface CommandDefinition {
   validate(tokens: string[]): ParsedArgs;
   execute?(context: {
     prefix: string;
+    postfix?: string;
     args: ParsedArgs;
     authorDiscordId: string;
     guildId: string | null;
@@ -100,6 +104,14 @@ function preference(tokens: string[]): ParsedArgs {
   const value = args.at(-1);
   name(value, explicit === "track" ? 15 : 45);
   return { tokens, greetingType: explicit as "track" | "playlist" | undefined };
+}
+function search(tokens: string[]): ParsedArgs {
+  count(tokens, 1, 21);
+  const typeToken = tokens.at(-1)?.match(/^type:(both|tracks|playlists)$/)?.[1] as
+    "both" | "tracks" | "playlists" | undefined;
+  const query = (typeToken ? tokens.slice(0, -1) : tokens).join(" ").trim();
+  if (!query || query.length > 100) throw new UsageError("Search text must contain 1–100 characters.");
+  return { tokens, searchQuery: query, searchType: typeToken ?? "both" };
 }
 const playlistCommand = (tokens: string[]): ParsedArgs => {
   const [action, ...args] = tokens;
@@ -198,6 +210,14 @@ export const commands: readonly CommandDefinition[] = [
     execute: (context) => (context.args.tokens[0] === "playlists" ? listPlaylists(context) : listLibrary(context)),
   },
   {
+    name: "search",
+    usage: "search!query [type:both|type:tracks|type:playlists]",
+    description: "Search tracks and playlists.",
+    guildOnly: false,
+    validate: search,
+    execute: searchLibrary,
+  },
+  {
     name: "upload",
     usage: "upload![name <track>] + MP3 attachment",
     description: "Upload an MP3, optionally specifying its track name.",
@@ -216,7 +236,7 @@ export const commands: readonly CommandDefinition[] = [
     usage: "help!kb | help!kevbot | help!kev-bot",
     description: "Show actual command implementation status and usage.",
     guildOnly: false,
-    execute: ({ prefix }) => renderHelp(prefix),
+    execute: ({ prefix, postfix }) => renderHelp(prefix, postfix),
     validate: (tokens) => {
       count(tokens, 1);
       if (!(helpSelectors as readonly string[]).includes(tokens[0]!))
@@ -273,16 +293,16 @@ export const commandRegistry: ReadonlyMap<string, CommandDefinition> = new Map(
   commands.map((command) => [command.name, command]),
 );
 
-export function renderHelp(prefix: string): string {
+export function renderHelp(prefix: string, postfix = ""): string {
   const implemented = commands.filter((command) => command.execute).map((command) => command.name);
   const pending = commands.filter((command) => !command.execute).map((command) => command.name);
   return [
-    `KevBot command foundation — ${prefix}<command>!<arguments>`,
+    `KevBot command foundation — ${prefix}<command>${postfix}!<arguments>`,
     `Implemented: ${implemented.join(", ")}.`,
     `Still pending: ${pending.join(", ")}.`,
     ...commands.map(
       (command) =>
-        `${command.name} — ${command.execute ? "implemented" : `not implemented (#${command.followup})`}${command.guildOnly ? "; guild only" : "; DM or guild"}\n${prefix}${command.usage}\n${command.description}`,
+        `${command.name} — ${command.execute ? "implemented" : `not implemented (#${command.followup})`}${command.guildOnly ? "; guild only" : "; DM or guild"}\n${prefix}${command.usage.replace("!", `${postfix}!`)}\n${command.description}`,
     ),
     "Random and list sources: playlist <name>, mostplayed, myuploads, playhistory, uploadhistory.",
     "Use playlist <name> to select a playlist; names are not reserved.",
@@ -291,7 +311,11 @@ export function renderHelp(prefix: string): string {
   ].join("\n\n");
 }
 
-export function parseCommand(content: string, prefix: string): { command: string; tokens: string[] } | null {
+export function parseCommand(
+  content: string,
+  prefix: string,
+  postfix = "",
+): { command: string; tokens: string[] } | null {
   const text = content.trim();
   if (!text.startsWith(prefix)) return null;
   if (text.length > 2000) throw new UsageError("Command is too long.");
@@ -299,7 +323,9 @@ export function parseCommand(content: string, prefix: string): { command: string
   const delimiter = body.indexOf("!");
   if (delimiter < 0) throw new UsageError("Use <prefix><command>!<arguments>.");
   if (body.indexOf("!", delimiter + 1) >= 0) throw new UsageError("Use only one command separator after the prefix.");
-  const command = body.slice(0, delimiter).trim().toLowerCase();
+  const rawCommand = body.slice(0, delimiter).trim().toLowerCase();
+  if (postfix && !rawCommand.endsWith(postfix)) return null;
+  const command = postfix ? rawCommand.slice(0, -postfix.length) : rawCommand;
   if (!/^[a-z]+$/.test(command)) throw new UsageError("Invalid command name.");
   return {
     command,

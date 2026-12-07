@@ -12,6 +12,7 @@ const examples = {
   raid: ["clip", "3"],
   list: [],
   upload: [],
+  search: ["clip"],
   help: ["kb"],
   greeting: ["set", "clip"],
   farewell: ["set", "clip"],
@@ -19,10 +20,10 @@ const examples = {
 };
 test("registry contains exactly all 18 accepted names; help derives actual implementation status", () => {
   assert.deepEqual(commands.map((item) => item.name).sort(), Object.keys(examples).sort());
-  assert.equal(commandRegistry.size, 9);
+  assert.equal(commandRegistry.size, 10);
   assert.deepEqual(
     commands.filter((item) => item.execute).map((item) => item.name),
-    ["p", "pr", "raid", "list", "upload", "help", "greeting", "farewell", "playlist"],
+    ["p", "pr", "raid", "list", "search", "upload", "help", "greeting", "farewell", "playlist"],
   );
   const help = renderHelp("prefix");
   for (const entry of commands)
@@ -50,7 +51,7 @@ for (const [command, tokens] of Object.entries(examples)) {
         return "Playback completed.";
       },
     };
-    if (["playlist", "greeting", "farewell", "list", "upload"].includes(command)) return;
+    if (["playlist", "greeting", "farewell", "list", "upload", "search"].includes(command)) return;
     for (const guildId of [null, "3334567890123456789"]) {
       const replies = new PrivateReplies(cfg, log);
       const dispatcher = new Dispatcher(cfg, api, replies, log, undefined, Date.now, playback);
@@ -218,4 +219,26 @@ test("empty prefix ignores ordinary chat and accepts commands", async () => {
   assert.match(help.dms[0].content, /Implemented/);
   dispatcher.close();
   replies.close();
+});
+
+test("configured postfix routes beta commands without responding to legacy commands", async () => {
+  assert.deepEqual(parseCommand("p2!clip", "", "2"), { command: "p", tokens: ["clip"] });
+  assert.deepEqual(parseCommand("pr2!", "", "2"), { command: "pr", tokens: [] });
+  assert.equal(parseCommand("p!clip", "", "2"), null);
+  const cfg = config({ COMMAND_PREFIX: "", COMMAND_POSTFIX: "2" });
+  const { log } = logs();
+  const replies = new PrivateReplies(cfg, log);
+  const calls = [];
+  const dispatcher = new Dispatcher(cfg, {}, replies, log, undefined, Date.now, {
+    play: async (request) => {
+      calls.push(request);
+      return "played";
+    },
+  });
+  await dispatcher.handle(message("p!clip").event);
+  assert.equal(calls.length, 0);
+  const event = message("p2!clip");
+  await dispatcher.handle(event.event);
+  assert.equal(calls.length, 1);
+  assert.match(event.dms[0].content, /played/);
 });

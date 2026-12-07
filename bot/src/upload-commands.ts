@@ -8,6 +8,7 @@ const trackSchema = z.object({ id: z.number().int().positive(), name: z.string()
 type UploadContext = {
   args: ParsedArgs;
   prefix?: string;
+  postfix?: string;
   authorDiscordId: string;
   attachments?: readonly CommandAttachment[];
   api: BotApiClient;
@@ -144,5 +145,5 @@ export async function uploadTrack(context: UploadContext, fetcher: typeof fetch 
     throw error;
   }
 
-  return `Uploaded clip '${track.name}' (${track.duration.toFixed(2)}s). To add it to a playlist, use ${context.prefix ?? ""}playlist!add <playlist> ${track.name}.`;
+  return `Uploaded clip '${track.name}' (${track.duration.toFixed(2)}s). To add it to a playlist, use ${context.prefix ?? ""}playlist${context.postfix ?? ""}!add <playlist> ${track.name}.`;
 }

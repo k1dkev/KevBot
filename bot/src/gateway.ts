@@ -1,4 +1,12 @@
-import { Client, Events, GatewayIntentBits, Partials, type Message, type VoiceState } from "discord.js";
+import {
+  Client,
+  Events,
+  GatewayIntentBits,
+  Partials,
+  type Interaction,
+  type Message,
+  type VoiceState,
+} from "discord.js";
 import type { BotConfig } from "./config.js";
 import { BotApiClient } from "./api-client.js";
 import { Dispatcher } from "./dispatcher.js";
@@ -6,6 +14,7 @@ import { PlaybackService } from "./playback.js";
 import type { BotLogger } from "./logging.js";
 import { bounded, PrivateReplies } from "./replies.js";
 import { DiscordVoicePlatform } from "./voice.js";
+import { handleSlashInteraction } from "./slash-interactions.js";
 import { AutomaticVoiceEvents } from "./voice-events.js";
 
 export function createDiscordClient(config: BotConfig): Client {
@@ -58,6 +67,12 @@ export async function startGateway(
       .handle(event)
       .catch(() => log.error({ component: "gateway", reason: "dispatch_failed" }, "gateway.dispatch.failed"));
   };
+  const interaction = (event: Interaction) => {
+    if (event.isChatInputCommand())
+      void handleSlashInteraction(event, dispatcher, config, log).catch(() =>
+        log.error({ component: "gateway", reason: "interaction_dispatch_failed" }, "gateway.interaction.failed"),
+      );
+  };
   const ready = () => log.info({ component: "gateway" }, "gateway.ready");
   const voiceStateUpdate = (oldState: VoiceState, newState: VoiceState) => {
     void voiceEvents?.handle(oldState, newState).catch(() => {
@@ -80,6 +95,7 @@ export async function startGateway(
     voiceEvents?.close();
     api.close();
     client.off(Events.MessageCreate, message);
+    client.off(Events.InteractionCreate, interaction);
     client.off(Events.VoiceStateUpdate, voiceStateUpdate);
     client.off(Events.ClientReady, ready);
     client.off(Events.Error, error);
@@ -95,6 +111,7 @@ export async function startGateway(
     return stopping;
   };
   client.on(Events.MessageCreate, message);
+  client.on(Events.InteractionCreate, interaction);
   client.on(Events.VoiceStateUpdate, voiceStateUpdate);
   client.on(Events.ClientReady, ready);
   client.on(Events.Error, error);

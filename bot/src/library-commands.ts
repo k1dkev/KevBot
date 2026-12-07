@@ -93,7 +93,13 @@ export async function listPlaylists({ authorDiscordId, api }: LibraryContext) {
     .join("\n")}`;
 }
 
-export async function deletePlaylist({ args, authorDiscordId, api, prefix }: LibraryContext & { prefix?: string }) {
+export async function deletePlaylist({
+  args,
+  authorDiscordId,
+  api,
+  prefix,
+  postfix,
+}: LibraryContext & { prefix?: string; postfix?: string }) {
   const [name, confirmation] = args.tokens;
   const playlist = await findPlaylist(api, authorDiscordId, name!);
   if (!playlist) return `Playlist '${name}' was not found.`;
@@ -106,7 +112,7 @@ export async function deletePlaylist({ args, authorDiscordId, api, prefix }: Lib
     return `Deleted playlist '${name}'. Tracks are preserved.`;
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 409 && confirmation !== "--confirm")
-      return `Playlist '${name}' contains tracks. To delete it, use ${prefix ?? ""}playlist!delete ${name} --confirm. Tracks will be preserved.`;
+      return `Playlist '${name}' contains tracks. To delete it, use ${prefix ?? ""}playlist${postfix ?? ""}!delete ${name} --confirm. Tracks will be preserved.`;
     throw error;
   }
 }

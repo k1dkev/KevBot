@@ -83,3 +83,17 @@ Automatic greetings play when a human joins voice from a disconnected state;
 farewells play when a human disconnects. Channel moves do not trigger either.
 Playlist farewells select active tracks shorter than four seconds. Events are
 skipped while playback is busy; overlapping playback is a separate release task.
+
+`COMMAND_PREFIX` and `COMMAND_POSTFIX` control text command names. For a beta
+alongside v1, set `COMMAND_PREFIX=` and `COMMAND_POSTFIX=2`; for example,
+`p2!clip` and `pr2!` target v2. The postfix defaults to empty. Slash command
+names are registered independently and are not affected by these settings.
+
+`search!<words>` searches tracks and playlists through the shared search API;
+append `type:tracks` or `type:playlists` to narrow the results. Slash search
+uses the same API and returns private responses.
+
+Run `npm run register:commands` with `DISCORD_BOT_TOKEN` and
+`DISCORD_APPLICATION_ID` set to register slash commands. Set `DISCORD_GUILD_ID`
+for guild-scoped registration; omit it for global registration. Registration
+replaces this application's command set in the selected scope.
