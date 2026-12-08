@@ -52,6 +52,7 @@ const configSchema = z.object({
   nodeEnv: z.string().min(1),
   maxFileSizeInBytes: z.number().int().positive(),
   maxTrackDurationInSeconds: z.number().positive(),
+  maxGreetingDurationInSeconds: z.number().finite().positive().max(15).optional(),
   maxTrackNameLength: z.number().int().positive(),
   maxPlaylistNameLength: z.number().int().positive(),
   maxUsernameLength: z.number().int().positive(),
@@ -134,6 +135,9 @@ export function configFactory(): AppConfig {
       nodeEnv: process.env.NODE_ENV,
       maxFileSizeInBytes: 3000000,
       maxTrackDurationInSeconds: 15.0,
+      maxGreetingDurationInSeconds: process.env.GREETING_MAX_DURATION_SECONDS?.trim()
+        ? Number(process.env.GREETING_MAX_DURATION_SECONDS)
+        : undefined,
       maxTrackNameLength: 15,
       maxPlaylistNameLength: 45,
       maxUsernameLength: 32,

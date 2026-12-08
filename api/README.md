@@ -1,5 +1,14 @@
 # API
 
+## Greeting duration
+
+`GREETING_MAX_DURATION_SECONDS` optionally limits greetings to tracks strictly
+shorter than the configured number of seconds. Leave it unset or empty to
+disable the greeting-specific limit; valid values are greater than zero and at
+most 15. The normal upload duration limit still applies independently. New
+playlist greetings must contain only eligible tracks at the time they are set.
+Existing settings and later playlist changes are not checked during playback.
+
 ## Library pools and playback events
 
 The API exposes typed list/random queries at `GET /v1/library/pools?source=...`
