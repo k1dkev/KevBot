@@ -1,6 +1,7 @@
 import { REST, Routes } from "discord.js";
 import { discordIdSchema } from "./api-client.js";
 import { slashCommandDefinitions } from "./slash-commands.js";
+import { registrationMatches } from "./registration-validation.js";
 
 async function registerCommands() {
   const token = process.env.DISCORD_BOT_TOKEN;
@@ -22,8 +23,14 @@ async function registerCommands() {
       ? Routes.applicationGuildCommands(applicationId!, guildId)
       : Routes.applicationCommands(applicationId!);
     await rest.put(route, { body: slashCommandDefinitions });
+    const registered = await rest.get(route);
+    if (!registrationMatches(slashCommandDefinitions, registered)) {
+      console.error("Discord command verification failed; registered names or option types differ.");
+      process.exitCode = 1;
+      return;
+    }
     console.log(
-      `Registered ${slashCommandDefinitions.length} KevBot slash commands (${guildId ? "guild" : "global"}).`,
+      `Registered and verified ${slashCommandDefinitions.length} KevBot slash commands (${guildId ? "guild" : "global"}).`,
     );
   } catch {
     console.error("Discord command registration failed; verify the application ID, token, and command scope.");
