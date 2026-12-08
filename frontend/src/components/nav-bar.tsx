@@ -44,6 +44,9 @@ export function NavBar() {
         </div>
       </div>
       <div className="kb-topbar-right">
+        <button type="button" className="kb-tb-btn" onClick={() => router.push("/report")}>
+          Report an issue
+        </button>
         <button
           type="button"
           className="kb-tb-btn kb-theme-toggle"
