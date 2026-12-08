@@ -25,3 +25,17 @@ test("streams audio bytes successfully", async () => {
   const response = await request(app).get("/").expect(200);
   expect(response.text).toBe("audio");
 });
+
+test("stream failure after headers closes the response without writing a second response", async () => {
+  const { PassThrough } = await import("node:stream");
+  const source = new PassThrough();
+  const destination = new PassThrough();
+  const destroy = jest.spyOn(destination, "destroy");
+  const response = Object.assign(destination, { headersSent: true }) as unknown as express.Response;
+  const next = jest.fn();
+  sendStream(source, response, next);
+  source.destroy(new Error("storage interrupted"));
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(destroy).toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+});
