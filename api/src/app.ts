@@ -1,4 +1,5 @@
-import express, { RequestHandler } from "express";
+import express from "express";
+import { corsFactory } from "./middlewares/cors";
 import { serviceFactory } from "./services";
 import { docsRoutesFactory } from "./routes/docsRoutes";
 import { authRoutesFactory } from "./routes/authRoutes";
@@ -25,26 +26,7 @@ import { adminRoutesFactory } from "./routes/adminRoutes";
 export function appFactory(config: Config, secrets: Secrets, db: Kysely<Database>, tracksBucket: Bucket) {
   const app = express();
   app.use(requestLoggingFactory());
-  // Basic CORS middleware allowing frontend origin with credentials
-  const allowedOrigins = new Set<string>(["http://localhost:3000", process.env.FRONTEND_ORIGIN || ""].filter(Boolean));
-
-  const corsMiddleware: RequestHandler = (req, res, next) => {
-    const origin = req.headers.origin as string | undefined;
-    if (origin && allowedOrigins.has(origin)) {
-      res.header("Access-Control-Allow-Origin", origin);
-      res.header("Vary", "Origin");
-      res.header("Access-Control-Allow-Credentials", "true");
-      res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
-      res.header("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-    }
-    if (req.method === "OPTIONS") {
-      res.sendStatus(204);
-      return;
-    }
-    next();
-  };
-
-  app.use(corsMiddleware);
+  app.use(corsFactory(["http://localhost:3000", process.env.FRONTEND_ORIGIN ?? ""]));
 
   app.use(express.json());
   const services = serviceFactory(config, secrets, db, tracksBucket);
