@@ -9,7 +9,10 @@ test("unknown Discord account is directed to interact with the bot", async ({ pa
       body: "{}",
     }),
   );
-  await page.goto("/auth/discord/callback?code=unknown");
+  await page.addInitScript(() =>
+    sessionStorage.setItem("oauth-state:12345678-1234-1234-1234-123456789abc", JSON.stringify({ redirect: "/tracks" })),
+  );
+  await page.goto("/auth/discord/callback?code=unknown&state=12345678-1234-1234-1234-123456789abc");
   await expect(page).toHaveURL(/\/login\?error=no_account/);
   await expect(page.getByRole("alert").filter({ hasText: "You don’t have a KevBot account" })).toContainText(
     "Use a library command",
