@@ -71,9 +71,10 @@ playlist. Other selections are `mostplayed`, `myuploads`, `playhistory`, and
 `uploadhistory`, e.g. `pr!mostplayed 10`. `list!` uses the same selections,
 including `list!playlist memes`; `list!playlists` lists playlist names. Ranked
 and history lengths default to 25 and are capped at 100. Track and history
-results are paginated: `list!page:2`, `list!playlist memes page:2`, and
-`list!mostplayed 25 page:2` select the second page. Slash `/list` accepts a
-`page` option. `list!playlists` is not paginated.
+results are paginated: `list! --page 2`, `list!playlist memes --page 2`, and
+`list!mostplayed --limit 25 --page 2` select the second page. `--limit` controls
+results per page (1–100, default 25). Slash `/list` has `page` and `limit`
+options. `list!playlists` is not paginated.
 
 Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
 `farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set

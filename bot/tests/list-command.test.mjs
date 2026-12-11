@@ -41,7 +41,7 @@ test("large lists fetch one page and allow browsing another", async () => {
     };
   };
   const first = await run([], request);
-  const second = await run(["page:2"], request);
+  const second = await run(["--page", "2"], request);
   assert.deepEqual(
     calls.map(({ limit, offset }) => ({ limit, offset })),
     [
@@ -50,7 +50,7 @@ test("large lists fetch one page and allow browsing another", async () => {
     ],
   );
   assert.match(first, /page 1 of 80/);
-  assert.match(first, /page:<number>/);
+  assert.match(first, /--page <number>/);
   assert.match(second, /26\. track26/);
   assert.match(second, /page 2 of 80/);
 });
@@ -94,7 +94,7 @@ test("ranked lists use the accepted default length and disclose when more result
 });
 
 test("play history preserves repeated events, timestamps, types, and unavailable references", async () => {
-  const response = await run(["playhistory", "25"], async () => ({
+  const response = await run(["playhistory", "--limit", "25"], async () => ({
     kind: "play_events",
     data: [
       {
@@ -154,7 +154,7 @@ test("missing playlist and empty source return clear non-success feedback", asyn
 });
 
 test("out-of-range pages explain the available range", async () => {
-  const response = await run(["page:5"], async (_actor, _path, options) => ({
+  const response = await run(["--page", "5"], async (_actor, _path, options) => ({
     kind: "tracks",
     data: [],
     pagination: pagination(26, options.query.limit, options.query.offset),
@@ -168,4 +168,32 @@ test("list playlists uses the same playlist list operation", async () => {
     return [playlist(1, "memes")];
   });
   assert.match(response, /memes/);
+});
+
+test("list flags select page and page size, and reject malformed or ambiguous input", async () => {
+  const calls = [];
+  const request = async (_actor, _path, options) => {
+    calls.push(options.query);
+    return {
+      kind: "tracks",
+      data: [track(11, "clip")],
+      pagination: pagination(50, options.query.limit, options.query.offset),
+    };
+  };
+  await run(["mostplayed", "--limit", "10", "--page", "2"], request);
+  assert.equal(calls[0].limit, 10);
+  assert.equal(calls[0].offset, 10);
+  const validate = commandRegistry.get("list").validate;
+  for (const tokens of [
+    ["--page"],
+    ["--page", "0"],
+    ["--limit", "101"],
+    ["--page", "2", "--page", "3"],
+    ["--unknown", "2"],
+    ["mostplayed", "25"],
+    ["playlists", "--page", "2"],
+  ]) {
+    assert.throws(() => validate(tokens));
+  }
+  assert.equal(validate(["--page", "2", "playlist", "memes", "--limit", "10"]).limit, 10);
 });

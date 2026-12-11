@@ -118,7 +118,7 @@ export async function listLibrary(context: ListContext): Promise<string> {
   if (resolved.kind === "missing") return resolved.error;
   const bounded =
     resolved.source === "most_played" || resolved.source === "play_history" || resolved.source === "upload_history";
-  const limit = bounded ? (context.args.limit ?? 25) : pageSize;
+  const limit = context.args.limit ?? pageSize;
   const pageNumber = context.args.page ?? 1;
   const offset = (pageNumber - 1) * limit;
   const page = await fetchPage(context, resolved.source, offset, limit, resolved.playlistId);
@@ -134,7 +134,7 @@ export async function listLibrary(context: ListContext): Promise<string> {
     bounded && pageNumber === 1
       ? `${resolved.title} (${page.data.length} of ${total})`
       : `${resolved.title} (${total}; page ${pageNumber} of ${totalPages})`;
-  const hint = totalPages > 1 ? `\nUse page:<number> in text commands or the page option in /list to browse.` : "";
+  const hint = totalPages > 1 ? `\nUse --page <number> in text commands or the page option in /list to browse.` : "";
   const response = [`${label}:`, ...lines].join("\n") + hint;
   return response.length <= maxReplyCharacters ? response : oversizedMessage;
 }

@@ -88,7 +88,7 @@ const commandSpecs: CommandSpec[] = [
         choices: [...sourceChoices, { name: "Playlists", value: "playlists" }],
       }),
       option.string("playlist", "Playlist name", false, { maxLength: 45 }),
-      option.integer("length", "Ranked/history result length (1–100)", false, { minValue: 1, maxValue: 100 }),
+      option.integer("limit", "Results per page (1–100)", false, { minValue: 1, maxValue: 100 }),
       option.integer("page", "Page number", false, { minValue: 1, maxValue: 1000000 }),
     ],
   },
@@ -190,13 +190,13 @@ function splitNames(value: string | null): string[] {
   return value?.trim().split(/\s+/).filter(Boolean) ?? [];
 }
 
-function sourceTokens(interaction: ChatInputCommandInteraction): string[] {
+function sourceTokens(interaction: ChatInputCommandInteraction, list = false): string[] {
   const source = interaction.options.getString("source");
   const playlist = interaction.options.getString("playlist");
-  const length = interaction.options.getInteger("length");
+  const length = interaction.options.getInteger(list ? "limit" : "length");
   if (source && playlist) throw new Error("Choose a source or playlist, not both.");
   const tokens = playlist ? ["playlist", playlist] : source && source !== "all" ? [source] : [];
-  if (length !== null) tokens.push(String(length));
+  if (length !== null) tokens.push(...(list ? ["--limit", String(length)] : [String(length)]));
   return tokens;
 }
 
@@ -208,9 +208,9 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
     case "pr":
       return sourceTokens(interaction);
     case "list": {
-      const tokens = sourceTokens(interaction);
+      const tokens = sourceTokens(interaction, true);
       const page = interaction.options.getInteger("page");
-      if (page != null) tokens.push(`page:${page}`);
+      if (page != null) tokens.push("--page", String(page));
       return tokens;
     }
     case "search":
