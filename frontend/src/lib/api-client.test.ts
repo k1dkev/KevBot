@@ -104,3 +104,30 @@ test("browser client refreshes once after explicit 401 and does not retry uncert
     mutationApi.close();
   }
 });
+
+test("normalized preview sends authenticated multipart audio and returns playable bytes", async () => {
+  let attempts = 0;
+  const api = createApiClient({
+    baseUrl: "https://api.test",
+    fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/v1/auth/refresh")
+        return json({ access_token: jwt("user"), token_type: "Bearer", expires_in: 3600 });
+      assert.equal(path, "/v1/audio/normalize");
+      assert.equal(init?.method, "POST");
+      assert.equal(new Headers(init?.headers).get("authorization"), `Bearer ${jwt("user")}`);
+      assert.ok(init?.body instanceof FormData);
+      assert.equal((init.body.get("file") as File).name, "clip.mp3");
+      attempts++;
+      if (attempts === 1) return json({}, 401);
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } });
+    },
+  });
+  try {
+    const bytes = await api.audio.normalize(new File(["clip"], "clip.mp3", { type: "audio/mpeg" }));
+    assert.deepEqual([...bytes], [1, 2, 3]);
+    assert.equal(attempts, 2);
+  } finally {
+    api.close();
+  }
+});
