@@ -22,7 +22,7 @@ test("search queries tracks and playlists through actor-authenticated API and ra
       };
     },
   };
-  const response = await searchLibrary({ args: args(["Funny cats", "type:both"]), authorDiscordId: actor, api });
+  const response = await searchLibrary({ args: args(["Funny cats", "--type", "both"]), authorDiscordId: actor, api });
   assert.deepEqual(
     calls.map(({ query }) => query.type),
     ["tracks", "playlists"],
@@ -44,15 +44,19 @@ test("search can be restricted to one entity type and returns safe empty feedbac
       return { data: [{ type: "user", id: 4, name: "hidden", relevance: 1 }] };
     },
   };
-  const response = await searchLibrary({ args: args(["@everyone", "type:playlists"]), authorDiscordId: actor, api });
+  const response = await searchLibrary({
+    args: args(["@everyone", "--type", "playlists"]),
+    authorDiscordId: actor,
+    api,
+  });
   assert.deepEqual(calls, ["playlists"]);
   assert.match(response, /No matching tracks or playlists/);
   assert.doesNotMatch(response, /@everyone/);
 });
 
 test("search validation bounds query text and parses an optional type marker", () => {
-  assert.equal(args(["piano", "type:tracks"]).searchType, "tracks");
-  assert.equal(args(["piano", "type:playlists"]).searchType, "playlists");
+  assert.equal(args(["piano", "--type", "tracks"]).searchType, "tracks");
+  assert.equal(args(["piano", "--type", "playlists"]).searchType, "playlists");
   assert.equal(args(["piano", "tracks"]).searchQuery, "piano tracks");
   assert.throws(() => args([" "]));
   assert.throws(() => args(["x".repeat(101)]));

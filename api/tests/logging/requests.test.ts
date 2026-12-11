@@ -74,3 +74,18 @@ test("unmatched requests omit raw paths; finished and closed emit only one event
   expect(records[0].durationMs).toBeGreaterThanOrEqual(0);
   expect(JSON.stringify(records)).not.toContain("canary");
 });
+
+test.each(["admin", "audio", "library"])("logs the %s route prefix without parameter values", async (prefix) => {
+  const { log, records } = capture();
+  const app = express();
+  app.use(requestLoggingFactory(log));
+  const router = express.Router();
+  router.get("/:id", (_req, res) => {
+    res.sendStatus(200);
+  });
+  app.use(`/v1/${prefix}`, router);
+
+  await request(app).get(`/v1/${prefix}/path-canary?query=query-canary`).expect(200);
+  expect(records[0].route).toBe(`/v1/${prefix}/:id`);
+  expect(JSON.stringify(records)).not.toContain("canary");
+});

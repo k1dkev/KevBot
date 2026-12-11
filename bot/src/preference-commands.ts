@@ -79,7 +79,7 @@ async function setGreeting(context: PreferenceContext) {
   }
 
   if (trackId !== null && playlistId !== null)
-    return `Both a clip and playlist named '${name}' exist. Use ${context.prefix ?? ""}greeting${context.postfix ?? ""}!set track ${name} or ${context.prefix ?? ""}greeting${context.postfix ?? ""}!set playlist ${name}.`;
+    return `Both a clip and playlist named '${name}' exist. Use ${context.prefix ?? ""}greeting${context.postfix ?? ""}!set ${name} --track or ${context.prefix ?? ""}greeting${context.postfix ?? ""}!set ${name} --playlist.`;
   if (trackId === null && playlistId === null) return `No clip or playlist named '${name}' was found.`;
 
   try {
@@ -93,7 +93,7 @@ async function setGreeting(context: PreferenceContext) {
       return `Playlist '${name}' must contain at least one clip before it can be a greeting.`;
     throw error;
   }
-  return `Set your greeting to ${trackId === null ? "playlist" : "track"} '${name}'. You can also use a playlist: ${context.prefix ?? ""}greeting${context.postfix ?? ""}!set playlist <name>.`;
+  return `Set your greeting to ${trackId === null ? "playlist" : "track"} '${name}'. You can also use a playlist: ${context.prefix ?? ""}greeting${context.postfix ?? ""}!set <name> --playlist.`;
 }
 
 async function getGreeting(context: PreferenceContext) {
@@ -154,7 +154,7 @@ async function setFarewell(context: PreferenceContext) {
   const playlist =
     context.args.greetingType !== "track" ? await findPlaylist(context.api, context.authorDiscordId, name!) : undefined;
   if (track && playlist)
-    return `Both a track and playlist named '${name}' exist. Use ${context.prefix ?? ""}farewell${context.postfix ?? ""}!set track ${name} or ${context.prefix ?? ""}farewell${context.postfix ?? ""}!set playlist ${name}.`;
+    return `Both a track and playlist named '${name}' exist. Use ${context.prefix ?? ""}farewell${context.postfix ?? ""}!set ${name} --track or ${context.prefix ?? ""}farewell${context.postfix ?? ""}!set ${name} --playlist.`;
   if (!track && !playlist) return `No track or playlist named '${name}' was found.`;
   if (track && track.duration >= 4)
     return `Track '${name}' is ${track.duration} seconds; farewell tracks must be shorter than 4 seconds.`;
@@ -169,7 +169,7 @@ async function setFarewell(context: PreferenceContext) {
       return `Farewell playlist '${name}' must contain at least one track and all tracks must be shorter than 4 seconds.`;
     throw error;
   }
-  return `Set your farewell to ${playlist ? "playlist" : "track"} '${name}'. You can also use a playlist: ${context.prefix ?? ""}farewell${context.postfix ?? ""}!set playlist <name>.`;
+  return `Set your farewell to ${playlist ? "playlist" : "track"} '${name}'. You can also use a playlist: ${context.prefix ?? ""}farewell${context.postfix ?? ""}!set <name> --playlist.`;
 }
 
 async function getFarewell(context: PreferenceContext) {
