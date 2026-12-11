@@ -10,7 +10,7 @@ function run(name, tokens, request) {
   const command = commandRegistry.get(kind);
   tokens =
     action === "set" && tokens.length === 2
-      ? [action, tokens[1] === "clip" ? "track" : tokens[1], tokens[0]]
+      ? [action, tokens[0], `--${tokens[1] === "clip" ? "track" : tokens[1]}`]
       : [action, ...tokens];
   assert.ok(command?.execute, `${name} should be implemented`);
   return command.execute({
@@ -42,6 +42,8 @@ test("setgreeting resolves exact names, uses the actor's self endpoint and refus
     return greeting(5, null);
   });
   assert.match(response, /Both a clip and playlist named 'hello'/);
+  assert.match(response, /kbgreeting!set hello --track/);
+  assert.match(response, /kbgreeting!set hello --playlist/);
   assert.ok(calls.every((call) => call.actor === actorId));
   assert.equal(
     calls.some((call) => call.options.method === "PUT"),
@@ -227,22 +229,22 @@ test("farewell resolves names across tracks and playlists and accepts explicit p
   };
   const context = { authorDiscordId: actorId, guildId: null, api: { request }, prefix: "" };
   const collision = await command.execute({ ...context, args: command.validate(["set", "same"]) });
-  assert.match(collision, /farewell!set track same/);
+  assert.match(collision, /farewell!set same --track/);
   assert.equal(
     calls.some(({ options }) => options.method === "PUT"),
     false,
   );
   calls.length = 0;
-  const result = await command.execute({ ...context, args: command.validate(["set", "playlist", "same"]) });
+  const result = await command.execute({ ...context, args: command.validate(["set", "same", "--playlist"]) });
   assert.match(result, /playlist 'same'/);
   assert.deepEqual(calls.at(-1).options.json, { farewell_track_id: null, farewell_playlist_id: 8 });
-  assert.match(result, /farewell!set playlist/);
+  assert.match(result, /farewell!set <name> --playlist/);
 });
 
 test("farewell playlist reports the existing duration restriction without claiming success", async () => {
   const command = commandRegistry.get("farewell");
   const response = await command.execute({
-    args: command.validate(["set", "playlist", "mixed"]),
+    args: command.validate(["set", "mixed", "--playlist"]),
     authorDiscordId: actorId,
     api: {
       request: async (_actor, path) => {

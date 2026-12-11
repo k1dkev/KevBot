@@ -69,7 +69,7 @@ const commandSpecs: CommandSpec[] = [
     options: [
       option.string("source", "Built-in library source", false, { choices: sourceChoices }),
       option.string("playlist", "Playlist name", false, { maxLength: 45 }),
-      option.integer("length", "Ranked/history pool length (1–100)", false, { minValue: 1, maxValue: 100 }),
+      option.integer("limit", "Ranked/history pool limit (1–100)", false, { minValue: 1, maxValue: 100 }),
     ],
   },
   {
@@ -190,13 +190,13 @@ function splitNames(value: string | null): string[] {
   return value?.trim().split(/\s+/).filter(Boolean) ?? [];
 }
 
-function sourceTokens(interaction: ChatInputCommandInteraction, list = false): string[] {
+function sourceTokens(interaction: ChatInputCommandInteraction): string[] {
   const source = interaction.options.getString("source");
   const playlist = interaction.options.getString("playlist");
-  const length = interaction.options.getInteger(list ? "limit" : "length");
+  const length = interaction.options.getInteger("limit");
   if (source && playlist) throw new Error("Choose a source or playlist, not both.");
   const tokens = playlist ? ["playlist", playlist] : source && source !== "all" ? [source] : [];
-  if (length !== null) tokens.push(...(list ? ["--limit", String(length)] : [String(length)]));
+  if (length !== null) tokens.push("--limit", String(length));
   return tokens;
 }
 
@@ -208,13 +208,13 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
     case "pr":
       return sourceTokens(interaction);
     case "list": {
-      const tokens = sourceTokens(interaction, true);
+      const tokens = sourceTokens(interaction);
       const page = interaction.options.getInteger("page");
       if (page != null) tokens.push("--page", String(page));
       return tokens;
     }
     case "search":
-      return [get("query"), `type:${interaction.options.getString("type") ?? "both"}`];
+      return [get("query"), "--type", interaction.options.getString("type") ?? "both"];
     case "raid":
       return [get("track"), String(interaction.options.getInteger("channel_number", true))];
     case "upload": {
@@ -228,7 +228,7 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
       const action = get("action");
       const name = interaction.options.getString("name");
       const type = interaction.options.getString("type");
-      return [action, ...(type ? [type] : []), ...(name ? [name] : [])];
+      return [action, ...(name ? [name] : []), ...(type ? [`--${type}`] : [])];
     }
     case "playlist": {
       const action = get("action");

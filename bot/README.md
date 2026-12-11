@@ -68,7 +68,7 @@ configured command prefix, if any, precedes `playlist`.
 
 `pr!` picks from all active tracks; `pr!playlist memes` picks from a named
 playlist. Other selections are `mostplayed`, `myuploads`, `playhistory`, and
-`uploadhistory`, e.g. `pr!mostplayed 10`. `list!` uses the same selections,
+`uploadhistory`, e.g. `pr!mostplayed --limit 10`. `list!` uses the same selections,
 including `list!playlist memes`; `list!playlists` lists playlist names. Ranked
 and history lengths default to 25 and are capped at 100. Track and history
 results are paginated: `list! --page 2`, `list!playlist memes --page 2`, and
@@ -78,8 +78,8 @@ options. `list!playlists` is not paginated.
 
 Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
 `farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
-resolves unique track or playlist names; disambiguate with `set track <name>`
-or `set playlist <name>`. Farewell playlists must currently be nonempty and
+resolves unique track or playlist names; use `set <name> --track` or
+`set <name> --playlist` to disambiguate a name collision. Farewell playlists must currently be nonempty and
 contain only tracks shorter than four seconds. Automatic voice events are a
 separate follow-up.
 
@@ -102,7 +102,7 @@ alongside v1, set `COMMAND_PREFIX=` and `COMMAND_POSTFIX=2`; for example,
 names are registered independently and are not affected by these settings.
 
 `search!<words>` searches tracks and playlists through the shared search API;
-append `type:tracks` or `type:playlists` to narrow the results. Slash search
+append `--type tracks` or `--type playlists` to narrow the results. Slash search
 uses the same API and returns private responses.
 
 Run `npm run register:commands` with `DISCORD_BOT_TOKEN` and
