@@ -111,12 +111,13 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
   });
   const baseUrl = transport.baseUrl;
   const auth = createMemoryAuthStore();
+  let refreshFlight: Promise<boolean> | undefined;
   const authEventsEmitter = createAuthEventEmitter();
   const authEvents: AuthEvents = {
     subscribe: (listener) => authEventsEmitter.subscribe(listener),
   };
 
-  async function refreshAccessToken(): Promise<boolean> {
+  async function performRefresh(): Promise<boolean> {
     try {
       const data = await transport.request<AuthGrantResponse>("/v1/auth/refresh", {
         method: "POST",
@@ -131,6 +132,16 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
       auth.setToken(null);
       return false;
     }
+  }
+
+  function refreshAccessToken(): Promise<boolean> {
+    if (refreshFlight) return refreshFlight;
+    const flight = performRefresh();
+    refreshFlight = flight;
+    void flight.finally(() => {
+      if (refreshFlight === flight) refreshFlight = undefined;
+    });
+    return flight;
   }
 
   async function doFetch<T>(
@@ -152,7 +163,8 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
       }
 
       const headers = new Headers(init?.headers ?? {});
-      headers.set("Authorization", `Bearer ${auth.getToken()}`);
+      const token = auth.getToken();
+      headers.set("Authorization", `Bearer ${token}`);
       try {
         const options = {
           method,
@@ -173,7 +185,7 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
         return await transport.request<T>(path, options);
       } catch (error) {
         if (!(error instanceof SharedApiError) || error.status !== 401) throw error;
-        auth.setToken(null);
+        if (auth.getToken() === token) auth.setToken(null);
         unauthReason = "unauthorized";
       }
     }
