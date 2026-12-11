@@ -3,10 +3,10 @@ const replacements: Record<string, string> = {
   delcategory: "playlist!delete <playlist>",
   addtocat: "playlist!add <playlist> <track> [track ...]",
   delfromcat: "playlist!remove <playlist> <track> [track ...]",
-  setgreeting: "greeting!set [track|playlist] <name>",
+  setgreeting: "greeting!set <name> [--track|--playlist]",
   getgreeting: "greeting!get",
   delgreeting: "greeting!clear",
-  setfarewell: "farewell!set [track|playlist] <name>",
+  setfarewell: "farewell!set <name> [--track|--playlist]",
   getfarewell: "farewell!get",
   delfarewell: "farewell!clear",
 };
