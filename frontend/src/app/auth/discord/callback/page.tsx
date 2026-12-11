@@ -72,8 +72,8 @@ function CallbackContent() {
       } catch (error) {
         log.warn({ err: error }, "oauth.exchange.failed");
         const status = (error as { status?: number } | null)?.status;
-        const errorCode = status && status >= 400 && status < 500 ? "exchange_failed" : "exchange_error";
-        router.push(`/?error=${errorCode}`);
+        const errorCode = status === 403 ? "no_account" : "exchange_failed";
+        router.push(`/login?error=${errorCode}`);
       }
     };
 

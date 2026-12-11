@@ -65,7 +65,7 @@ This prevents attackers from reading sensitive responses or chaining authenticat
 
 | Endpoint                         | Purpose                          | Auth   | Notes                        |
 | -------------------------------- | -------------------------------- | ------ | ---------------------------- |
-| `POST /v1/auth/discord-exchange` | Exchange Discord code for tokens | none   | Creates session, sets cookie |
+| `POST /v1/auth/discord-exchange` | Exchange Discord code for tokens | none   | Existing users only; creates session and sets cookie; 403 if no account |
 | `POST /v1/auth/refresh`          | Get new access token             | cookie | Slides expiration            |
 | `POST /v1/auth/logout`           | Revoke session                   | cookie | Clears cookie                |
 | `GET /v1/auth/me`                | Fetch user profile               | JWT    | —                            |
