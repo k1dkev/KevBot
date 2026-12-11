@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { trackNameValidationFactory } from "./sharedSchemas";
+import { queryBoolean, trackNameValidationFactory } from "./sharedSchemas";
 import { Config } from "../config/config";
 
 export type GetTracksQuerySchema = {
@@ -15,7 +15,7 @@ export function tracksSchemasFactory(config: Config) {
 
   const getTracksQuerySchema = z
     .object({
-      include_deleted: z.coerce.boolean().default(false),
+      include_deleted: queryBoolean.default(false),
       limit: z.coerce.number().int().min(1).max(config.maxResultsPerPage).default(20),
       offset: z.coerce.number().int().min(0).default(0),
       user_id: z.coerce.number().int().min(1).optional(),
