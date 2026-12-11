@@ -6,6 +6,6 @@ module.exports = {
     // Make scope optional
     "scope-empty": [0],
     // When scope IS provided, validate it's one of these
-    "scope-enum": [2, "always", ["api", "frontend", "db", "gcloud", "tools", "bot"]],
+    "scope-enum": [2, "always", ["api", "api-client", "frontend", "db", "gcloud", "tools", "bot"]],
   },
 };
