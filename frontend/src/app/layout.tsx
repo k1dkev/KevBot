@@ -1,17 +1,20 @@
 import { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
-import { DM_Sans, DM_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "@/lib/contexts/auth-context";
 import "./globals.css";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+const dmSans = localFont({
+  src: "../fonts/dm-sans/DMSans.ttf",
+  weight: "300 600",
+  style: "normal",
   variable: "--font-dm-sans",
 });
-const dmMono = DM_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const dmMono = localFont({
+  src: [
+    { path: "../fonts/dm-mono/DMMono-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../fonts/dm-mono/DMMono-Medium.ttf", weight: "500", style: "normal" },
+  ],
   variable: "--font-dm-mono",
 });
 
