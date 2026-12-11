@@ -1,3 +1,4 @@
+import { parseByteRange } from "../utils/byteRange";
 import { Request, Response } from "express";
 import fs from "fs";
 import path from "path";
@@ -50,6 +51,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
       throw Boom.internal("Track fileSize is undefined");
     }
     const fileSize = Number(metadata.size);
+    if (!Number.isSafeInteger(fileSize) || fileSize <= 0) throw Boom.internal("Invalid track file size");
 
     const setCommonHeadersHelper = (res: Response) => {
       res.setHeader("Content-Type", "audio/mpeg");
@@ -66,13 +68,13 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
       return;
     }
 
-    const parts = range.replace(/bytes=/, "").split("-");
-    const start = parseInt(parts[0], 10);
-    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-    const chunkSize = end - start + 1;
-    if (start >= fileSize || end >= fileSize || start >= end || start < 0 || end <= 0) {
-      throw Boom.rangeNotSatisfiable(`Requested range not satisfiable ${start}-${end}`);
+    const parsed = parseByteRange(range, fileSize);
+    if (!parsed) {
+      res.setHeader("Content-Range", `bytes */${fileSize}`);
+      throw Boom.rangeNotSatisfiable("Requested range not satisfiable");
     }
+    const { start, end } = parsed;
+    const chunkSize = end - start + 1;
 
     setCommonHeadersHelper(res);
     res.setHeader("Content-Range", `bytes ${start}-${end}/${fileSize}`);
