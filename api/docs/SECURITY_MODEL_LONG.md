@@ -97,6 +97,10 @@ Vary: Origin
 
 **Purpose:** Exchange Discord OAuth2 authorization code for access token and session
 
+The Discord user must already have a KevBot account. Unknown users receive
+HTTP 403 and can create an account by using a bot command that accesses the
+library. Website login does not provision users.
+
 **Request:**
 
 ```json

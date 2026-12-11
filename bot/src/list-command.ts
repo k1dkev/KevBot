@@ -40,11 +40,9 @@ const poolResponseSchema = z.discriminatedUnion("kind", [
 ]);
 const playlistSchema = z.array(z.object({ id: z.number().int().positive(), name: z.string() }).passthrough());
 
-const pageSize = 100;
-const maxPages = 100;
+const pageSize = 25;
 const maxReplyCharacters = 16_000;
-const oversizedMessage =
-  "This list is too large to fit in a Discord DM. Narrow the source or use a ranked/history length.";
+const oversizedMessage = "This list is too large to display. Reduce --limit and try again.";
 const playTypes: Readonly<Record<number, string>> = {
   0: "play",
   1: "random",
@@ -66,8 +64,7 @@ function timestamp(value: string | undefined): string {
 
 function unavailable(reason: string | null, playable: boolean): string {
   if (playable) return "";
-  const detail =
-    reason === "missing_track" ? "missing track" : reason === "deleted_track" ? "deleted track" : "unavailable";
+  const detail = reason === "missing_track" ? "missing" : reason === "deleted_track" ? "deleted" : "unavailable";
   return ` [${detail}]`;
 }
 
@@ -96,58 +93,97 @@ async function fetchPage(context: ListContext, source: string, offset: number, l
   });
 }
 
-function formatRows(
+function tableCell(value: string, width: number): string {
+  const cleaned = value.replace(/[\r\n\u0000-\u001f\u007f`|]/g, " ");
+  return cleaned.length <= width ? cleaned.padEnd(width) : `${cleaned.slice(0, width - 1)}~`;
+}
+
+function displayTrack(value: string | null, id: number, reason: string | null, playable: boolean): string {
+  const name = value === null ? `#${id}` : safeName(value, id);
+  const status = unavailable(reason, playable);
+  const maxName = Math.max(1, 25 - status.length);
+  return (name.length <= maxName ? name : `${name.slice(0, maxName - 1)}~`) + status;
+}
+
+function formatTable(
   kind: "tracks" | "play_events",
   rows: (z.infer<typeof trackItemSchema> | z.infer<typeof playEventSchema>)[],
   source: string,
 ) {
-  if (kind === "play_events") {
-    return (rows as z.infer<typeof playEventSchema>[]).map(
-      (row, index) =>
-        `${index + 1}. ${timestamp(row.played_at)} — ${safeName(row.name, row.track_id)} (${playTypes[row.play_type] ?? "unknown play"})${unavailable(row.unavailable_reason, row.playable)}`,
-    );
+  const columns =
+    kind === "play_events"
+      ? [
+          { name: "Track", width: 25 },
+          { name: "Played (UTC)", width: 16 },
+          { name: "Type", width: 17 },
+        ]
+      : source === "upload_history"
+        ? [
+            { name: "Track", width: 25 },
+            { name: "Uploaded (UTC)", width: 16 },
+          ]
+        : [
+            { name: "Track", width: 25 },
+            { name: "Direct plays", width: 12 },
+          ];
+  const border = `+${columns.map(({ width }) => "-".repeat(width + 2)).join("+")}+`;
+  const row = (values: string[]) =>
+    `| ${columns.map(({ width }, index) => tableCell(values[index] ?? "", width)).join(" | ")} |`;
+  const output = [border, row(columns.map(({ name }) => name)), border];
+  let lastLetter = "";
+  for (const entry of rows) {
+    if (kind === "play_events") {
+      const event = entry as z.infer<typeof playEventSchema>;
+      output.push(
+        row([
+          displayTrack(event.name, event.track_id, event.unavailable_reason, event.playable),
+          timestamp(event.played_at).replace(/ UTC$/, ""),
+          playTypes[event.play_type] ?? "unknown play",
+        ]),
+      );
+    } else {
+      const track = entry as z.infer<typeof trackItemSchema>;
+      const trackName = safeName(track.name, track.id);
+      if (["all_tracks", "my_uploads", "playlist"].includes(source)) {
+        const first = trackName.charAt(0).toUpperCase();
+        const letter = /^[A-Z]$/.test(first) ? first : "#";
+        if (letter !== lastLetter) {
+          if (lastLetter) output.push(border);
+          output.push(`| ${letter.padEnd(border.length - 4)} |`, border);
+          lastLetter = letter;
+        }
+      }
+      output.push(
+        row([
+          displayTrack(track.name, track.id, track.unavailable_reason, track.playable),
+          source === "upload_history"
+            ? timestamp(track.created_at).replace(/ UTC$/, "")
+            : track.ordinary_play_count === undefined
+              ? "-"
+              : String(track.ordinary_play_count),
+        ]),
+      );
+    }
   }
-  return (rows as z.infer<typeof trackItemSchema>[]).map((row, index) => {
-    const count = source !== "most_played" ? "" : ` — ${row.ordinary_play_count ?? 0} plays`;
-    const uploaded = source !== "upload_history" ? "" : ` — ${timestamp(row.created_at)}`;
-    return `${index + 1}. ${safeName(row.name, row.id)}${count}${uploaded}${unavailable(row.unavailable_reason, row.playable)}`;
-  });
+  output.push(border);
+  return output;
 }
 
 export async function listLibrary(context: ListContext): Promise<string> {
   const resolved = await resolveSource(context);
   if (resolved.kind === "missing") return resolved.error;
-  const bounded =
-    resolved.source === "most_played" || resolved.source === "play_history" || resolved.source === "upload_history";
-  const limit = bounded ? (context.args.limit ?? 25) : pageSize;
-  const rows: (z.infer<typeof trackItemSchema> | z.infer<typeof playEventSchema>)[] = [];
-  let kind: "tracks" | "play_events" | undefined;
-  let total = 0;
-  let offset = 0;
-  let pages = 0;
-  let estimatedCharacters = 0;
-
-  do {
-    if (pages >= maxPages) return "This source has too many entries to display in one request.";
-    const page = await fetchPage(context, resolved.source, offset, limit, resolved.playlistId);
-    if (kind !== undefined && page.kind !== kind) throw new Error("Library source response changed kind between pages");
-    kind = page.kind;
-    total = page.pagination.total;
-    estimatedCharacters += formatRows(page.kind, page.data, resolved.source).reduce(
-      (size, line) => size + line.length + 1,
-      0,
-    );
-    if (estimatedCharacters > maxReplyCharacters) return oversizedMessage;
-    rows.push(...page.data);
-    if (bounded) break;
-    if (!page.data.length && offset < total) throw new Error("Library source returned an empty page before its end");
-    offset += page.data.length;
-    pages++;
-  } while (offset < total);
-
-  const label = bounded ? `${resolved.title} (${rows.length} of ${total})` : `${resolved.title} (${total})`;
-  if (!rows.length) return `No entries in ${label}.`;
-  const lines = formatRows(kind!, rows, resolved.source);
-  const response = [`${label}:`, ...lines].join("\n");
+  const limit = context.args.limit ?? pageSize;
+  const pageNumber = context.args.page ?? 1;
+  const offset = (pageNumber - 1) * limit;
+  const page = await fetchPage(context, resolved.source, offset, limit, resolved.playlistId);
+  const total = page.pagination.total;
+  if (!total) return `No entries in ${resolved.title} (0).`;
+  const totalPages = Math.ceil(total / limit);
+  if (pageNumber > totalPages)
+    return `Page ${pageNumber} is out of range for ${resolved.title}; there are ${totalPages} pages.`;
+  const lines = formatTable(page.kind, page.data, resolved.source);
+  const label = `${resolved.title} (${total}; page ${pageNumber} of ${totalPages})`;
+  const hint = totalPages > 1 ? "\nUse --page <number> to browse (or page in /list)." : "";
+  const response = `\`\`\`\n${label}\n${lines.join("\n")}${hint}\n\`\`\``;
   return response.length <= maxReplyCharacters ? response : oversizedMessage;
 }

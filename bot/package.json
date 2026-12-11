@@ -15,11 +15,11 @@
     "check:config": "node dist/main.js --check-config"
   },
   "dependencies": {
-    "@kevbot/api-client": "file:../packages/api-client",
     "@discordjs/voice": "0.19.2",
+    "@kevbot/api-client": "file:../packages/api-client",
     "discord.js": "14.27.0",
     "pino": "10.4.0",
-    "zod": "3.25.76"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22",
