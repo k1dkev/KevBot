@@ -59,6 +59,16 @@ test("slash source choices remain separate from ordinary playlist names", () => 
 });
 
 test("slash adapters map typed inputs to the shared command validators", () => {
+  const listTokens = slashCommandTokens(interaction("list", { playlist: "mix", page: 2 }));
+  assert.deepEqual(listTokens, ["playlist", "mix", "--page", "2"]);
+  assert.equal(commandRegistry.get("list").validate(listTokens).page, 2);
+  assert.deepEqual(slashCommandTokens(interaction("list", { source: "mostplayed", limit: 10, page: 2 })), [
+    "mostplayed",
+    "--limit",
+    "10",
+    "--page",
+    "2",
+  ]);
   assert.deepEqual(slashCommandTokens(interaction("raid", { track: "clip", channel_number: 3 })), ["clip", "3"]);
   assert.deepEqual(slashCommandTokens(interaction("greeting", { action: "set", name: "allcats", type: "track" })), [
     "set",

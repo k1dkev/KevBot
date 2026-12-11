@@ -80,3 +80,37 @@ test("hanging Discord sends and shutdown are bounded with no retry", async () =>
   replies.close();
   assert.equal(await replies.send(event.event, "private"), false);
 });
+
+test("long code-block tables split on rows with repeated headers and balanced fences", () => {
+  const header = [
+    "all tracks (100; page 1 of 1)",
+    "+---------------------------+--------------+",
+    "| Track                     | Direct plays |",
+    "+---------------------------+--------------+",
+  ];
+  const rows = Array.from(
+    { length: 100 },
+    (_, i) => `| track${String(i).padStart(3, "0")}                | 12           |`,
+  );
+  const input = `\`\`\`\n${[...header, ...rows, header[1]].join("\n")}\n\`\`\``;
+  const chunks = splitReply(input);
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 2000 && chunk.startsWith("```\n") && chunk.endsWith("\n```")));
+  assert.ok(chunks.every((chunk) => chunk.includes("| Track                     | Direct plays |")));
+  for (const row of rows) assert.equal(chunks.filter((chunk) => chunk.includes(row)).length, 1);
+});
+
+test("a letter heading is repeated when its table spans multiple messages", () => {
+  const border = "+---------------------------+--------------+";
+  const heading = `| ${"A".padEnd(border.length - 4)} |`;
+  const header = ["all tracks", border, "| Track                     | Direct plays |", border, heading, border];
+  const rows = Array.from(
+    { length: 100 },
+    (_, i) => `| a${String(i).padStart(3, "0")}                      | 12           |`,
+  );
+  const input = `\`\`\`\n${[...header, ...rows, border].join("\n")}\n\`\`\``;
+  const chunks = splitReply(input);
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.includes(`${heading}\n${border}`)));
+  for (const row of rows) assert.equal(chunks.filter((chunk) => chunk.includes(row)).length, 1);
+});
