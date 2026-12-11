@@ -148,7 +148,8 @@ function formatTable(
         const first = trackName.charAt(0).toUpperCase();
         const letter = /^[A-Z]$/.test(first) ? first : "#";
         if (letter !== lastLetter) {
-          output.push(row([letter]));
+          if (lastLetter) output.push(border);
+          output.push(`| ${letter.padEnd(border.length - 4)} |`, border);
           lastLetter = letter;
         }
       }

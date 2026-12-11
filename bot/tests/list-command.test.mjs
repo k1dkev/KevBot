@@ -216,6 +216,8 @@ test("table labels alphabetical groups and sanitizes formatting characters", asy
   }));
   assert.match(response, /\| A\s+\|/);
   assert.match(response, /\| B\s+\|/);
+  assert.match(response, /\| A {40}\|\n\+[-+]+\+\n\| admin/);
+  assert.match(response, /\+[-+]+\+\n\| B {40}\|\n\+[-+]+\+\n\| bacon/);
   assert.match(response, /\| admin\s+\| 42\s+\|/);
   assert.doesNotMatch(response.slice(4, -4), /```/);
   assert.match(response, /bad\s+name/);

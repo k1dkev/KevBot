@@ -100,7 +100,8 @@ export async function listPlaylists({ authorDiscordId, api }: LibraryContext) {
     const first = playlist.name.charAt(0).toUpperCase();
     const letter = /^[A-Z]$/.test(first) ? first : "#";
     if (letter !== lastLetter) {
-      lines.push(cell(letter));
+      if (lastLetter) lines.push(border);
+      lines.push(cell(letter), border);
       lastLetter = letter;
     }
     lines.push(cell(playlist.name));
