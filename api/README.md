@@ -8,6 +8,13 @@ disable the greeting-specific limit; valid values are greater than zero and at
 most 15. The normal upload duration limit still applies independently. New
 playlist greetings must contain only eligible tracks at the time they are set.
 Existing settings and later playlist changes are not checked during playback.
+## Browser origin
+
+Set `FRONTEND_ORIGIN` to the exact frontend origin, such as
+`https://kevbot.example`, to allow credentialed browser requests. Local
+development also allows `http://localhost:3000`. The Compose API service
+passes this optional setting through; leave it empty if no additional browser
+origin is needed.
 
 ## Library pools and playback events
 
