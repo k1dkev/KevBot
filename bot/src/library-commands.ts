@@ -87,10 +87,25 @@ export async function createPlaylist({ args, authorDiscordId, api }: LibraryCont
 export async function listPlaylists({ authorDiscordId, api }: LibraryContext) {
   const playlists = await api.request(authorDiscordId, "/v1/playlists", { schema: z.array(playlistSchema) });
   if (!playlists.length) return "No playlists found.";
-  return `Playlists (${playlists.length}):\n${playlists
-    .map((item) => item.name)
-    .sort()
-    .join("\n")}`;
+  const width = 45;
+  const border = `+${"-".repeat(width + 2)}+`;
+  const cell = (value: string) =>
+    `| ${value
+      .replace(/[\r\n\u0000-\u001f\u007f`|]/g, " ")
+      .slice(0, width)
+      .padEnd(width)} |`;
+  const lines = [border, cell("Playlist"), border];
+  let lastLetter = "";
+  for (const playlist of playlists.slice().sort((a, b) => a.name.localeCompare(b.name))) {
+    const first = playlist.name.charAt(0).toUpperCase();
+    const letter = /^[A-Z]$/.test(first) ? first : "#";
+    if (letter !== lastLetter) {
+      lines.push(cell(letter));
+      lastLetter = letter;
+    }
+    lines.push(cell(playlist.name));
+  }
+  return `\`\`\`\nPlaylists (${playlists.length})\n${lines.join("\n")}\n${border}\n\`\`\``;
 }
 
 export async function deletePlaylist({

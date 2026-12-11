@@ -33,6 +33,27 @@ export function splitReply(content: string, limit = 2000, maxMessages = 8): stri
   )
     throw new Error("Invalid reply bounds");
   if (content.length > limit * maxMessages) throw new Error("Reply exceeds message budget");
+  if (content.startsWith("```\n") && content.endsWith("\n```")) {
+    const lines = content.slice(4, -4).split("\n");
+    const header =
+      lines[1]?.startsWith("+") && lines[2]?.startsWith("|") && lines[3]?.startsWith("+") ? lines.slice(0, 4) : [];
+    const data = header.length ? lines.slice(4) : lines;
+    let current = [...header];
+    const chunks: string[] = [];
+    for (const line of data) {
+      if (`\`\`\`\n${[...current, line].join("\n")}\n\`\`\``.length > limit) {
+        if (current.length === header.length) throw new Error("A reply line exceeds the message budget");
+        chunks.push(`\`\`\`\n${current.join("\n")}\n\`\`\``);
+        current = [...header];
+      }
+      current.push(line);
+      if (`\`\`\`\n${current.join("\n")}\n\`\`\``.length > limit)
+        throw new Error("A reply line exceeds the message budget");
+    }
+    if (current.length > header.length || !chunks.length) chunks.push(`\`\`\`\n${current.join("\n")}\n\`\`\``);
+    if (chunks.length > maxMessages) throw new Error("Reply exceeds message budget");
+    return chunks;
+  }
   const chunks: string[] = [];
   let remaining = content;
   while (remaining.length) {

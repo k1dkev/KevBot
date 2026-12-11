@@ -75,6 +75,9 @@ results are paginated: `list! --page 2`, `list!playlist memes --page 2`, and
 `list!mostplayed --limit 25 --page 2` select the second page. `--limit` controls
 results per page (1–100, default 25). Slash `/list` has `page` and `limit`
 options. `list!playlists` is not paginated.
+Results use tables; alphabetically sorted tracks and playlists have letter
+headings. `Direct plays` counts ordinary direct plays, not all playback types.
+History tables show UTC timestamps and mark deleted or missing tracks.
 
 Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
 `farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
