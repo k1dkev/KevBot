@@ -1,5 +1,6 @@
 import { parseByteRange } from "../utils/byteRange";
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
+import { sendStream } from "../utils/sendStream";
 import fs from "fs";
 import path from "path";
 import { normalizeAudioUpload } from "../services/audioService";
@@ -27,21 +28,16 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
     res.status(StatusCodes.OK).json(track);
   };
 
-  const getTrackDownloadById = async (req: Request, res: Response) => {
+  const getTrackDownloadById = async (req: Request, res: Response, next: NextFunction) => {
     const { id } = i32IdSchema.parse(req.params);
     const track = await tracksService.getTrackById(id);
     const file = await tracksService.getTrackFile(track);
     res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Content-Disposition", `attachment; filename="${track.name}.mp3"`);
-    file
-      .createReadStream()
-      .on("error", () => {
-        throw Boom.internal("Error downloading the file");
-      })
-      .pipe(res);
+    sendStream(file.createReadStream(), res, next);
   };
 
-  const getTrackStreamById = async (req: Request, res: Response) => {
+  const getTrackStreamById = async (req: Request, res: Response, next: NextFunction) => {
     const { id } = i32IdSchema.parse(req.params);
     const track = await tracksService.getTrackById(id);
     const file = await tracksService.getTrackFile(track);
@@ -64,7 +60,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
       setCommonHeadersHelper(res);
       res.setHeader("Content-Length", fileSize);
       res.status(StatusCodes.OK);
-      file.createReadStream().pipe(res);
+      sendStream(file.createReadStream(), res, next);
       return;
     }
 
@@ -80,7 +76,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
     res.setHeader("Content-Range", `bytes ${start}-${end}/${fileSize}`);
     res.setHeader("Content-Length", chunkSize);
     res.status(StatusCodes.PARTIAL_CONTENT);
-    file.createReadStream({ start, end }).pipe(res);
+    sendStream(file.createReadStream({ start, end }), res, next);
   };
 
   const patchTrack = async (req: Request, res: Response) => {
