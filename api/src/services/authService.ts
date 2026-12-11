@@ -226,22 +226,15 @@ export function authServiceFactory(config: Config, secrets: Secrets, db: KevbotD
   const exchangeDiscord = async (providerAccessToken: string, metadata: SessionMetadata): Promise<SessionGrant> => {
     const profile = await fetchDiscordProfile(providerAccessToken);
 
-    const user = await (async () => {
-      const userByDiscordId = await usersService.getUserByDiscordId(profile.id).catch(() => undefined);
-      if (userByDiscordId) {
-        await usersService.patchUser(userByDiscordId.id, userByDiscordId.id, {
-          discord_username: profile.username,
-          discord_avatar_hash: profile.avatar,
-        });
-        return userByDiscordId;
-      }
-
-      return await usersService.postUser({
-        discord_id: profile.id,
-        discord_username: profile.username,
-        discord_avatar_hash: profile.avatar,
-      });
-    })();
+    const user = await usersService.getUserByDiscordId(profile.id).catch((error: unknown) => {
+      if (Boom.isBoom(error) && error.output.statusCode === 404)
+        throw Boom.forbidden("Interact with the Discord bot before signing in.");
+      throw error;
+    });
+    await usersService.patchUser(user.id, user.id, {
+      discord_username: profile.username,
+      discord_avatar_hash: profile.avatar,
+    });
 
     const session = await createSession(db, config, user.id, metadata);
     const tokenBundle = computeAccessToken(config, secrets, "user", user.id, session.id);

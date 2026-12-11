@@ -46,6 +46,16 @@ function LoginContent() {
           </p>
         </div>
         <div className="space-y-4 rounded-xl border bg-background/80 p-6 shadow-sm backdrop-blur">
+          {searchParams.get("error") === "no_account" && (
+            <p role="alert">
+              You don’t have a KevBot account yet. Use a library command such as search!hello in Discord first, then try
+              signing in again.
+            </p>
+          )}
+          {searchParams.get("error") === "invalid_state" && (
+            <p role="alert">Your sign-in request expired or could not be verified. Please try again.</p>
+          )}
+          {searchParams.get("error") === "exchange_failed" && <p role="alert">Sign in failed. Please try again.</p>}
           <LoginButton redirect={redirectTarget} />
           <p className="text-xs text-muted-foreground">
             By continuing you agree to share your Discord profile so we can personalize your experience.

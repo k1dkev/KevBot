@@ -104,3 +104,103 @@ test("browser client refreshes once after explicit 401 and does not retry uncert
     mutationApi.close();
   }
 });
+
+test("normalized preview sends authenticated multipart audio and returns playable bytes", async () => {
+  let attempts = 0;
+  const api = createApiClient({
+    baseUrl: "https://api.test",
+    fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/v1/auth/refresh")
+        return json({ access_token: jwt("user"), token_type: "Bearer", expires_in: 3600 });
+      assert.equal(path, "/v1/audio/normalize");
+      assert.equal(init?.method, "POST");
+      assert.equal(new Headers(init?.headers).get("authorization"), `Bearer ${jwt("user")}`);
+      assert.ok(init?.body instanceof FormData);
+      assert.equal((init.body.get("file") as File).name, "clip.mp3");
+      attempts++;
+      if (attempts === 1) return json({}, 401);
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "audio/mpeg" } });
+    },
+  });
+  try {
+    const bytes = await api.audio.normalize(new File(["clip"], "clip.mp3", { type: "audio/mpeg" }));
+    assert.deepEqual([...bytes], [1, 2, 3]);
+    assert.equal(attempts, 2);
+  } finally {
+    api.close();
+  }
+});
+
+test("concurrent requests share one refresh and use the same renewed access token", async () => {
+  let refreshes = 0;
+  let resolveRefresh!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resolveRefresh = resolve;
+  });
+  const tokens: string[] = [];
+  const api = createApiClient({
+    baseUrl: "https://api.test",
+    fetch: async (input, init) => {
+      if (new URL(String(input)).pathname === "/v1/auth/refresh") {
+        refreshes++;
+        await pending;
+        return json({ access_token: jwt("renewed"), token_type: "Bearer", expires_in: 3600 });
+      }
+      tokens.push(new Headers(init?.headers).get("authorization") ?? "");
+      return json({ id: 1 });
+    },
+  });
+  try {
+    const requests = [api.users.fetch(1), api.users.fetch(2), api.users.fetch(3)];
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(refreshes, 1);
+    resolveRefresh();
+    await Promise.all(requests);
+    assert.deepEqual(tokens, Array(3).fill(`Bearer ${jwt("renewed")}`));
+  } finally {
+    resolveRefresh();
+    api.close();
+  }
+});
+
+test("a late 401 for an old token does not discard a newer refresh", async () => {
+  let refreshes = 0;
+  let userRequests = 0;
+  let releaseOld!: () => void;
+  const slow = new Promise<void>((resolve) => {
+    releaseOld = resolve;
+  });
+  const api = createApiClient({
+    baseUrl: "https://api.test",
+    fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (path === "/v1/auth/discord-exchange")
+        return json({ access_token: jwt("old"), token_type: "Bearer", expires_in: 3600 });
+      if (path === "/v1/auth/refresh") {
+        refreshes++;
+        return json({ access_token: jwt("new"), token_type: "Bearer", expires_in: 3600 });
+      }
+      userRequests++;
+      const token = new Headers(init?.headers).get("authorization");
+      if (token === `Bearer ${jwt("old")}`) {
+        if (userRequests === 1) await slow;
+        return json({}, 401);
+      }
+      return json({ id: 1 });
+    },
+  });
+  try {
+    await api.auth.exchangeDiscordCode("code");
+    const first = api.users.fetch(1);
+    const second = api.users.fetch(2);
+    await second;
+    releaseOld();
+    await first;
+    assert.equal(refreshes, 1);
+    assert.equal(userRequests, 4);
+  } finally {
+    releaseOld();
+    api.close();
+  }
+});

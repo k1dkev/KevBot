@@ -59,6 +59,10 @@ Attach an MP3 to `upload!` to use its filename as the track name, or use
 `upload!name <track>` to supply a valid name. Add the uploaded track to a
 playlist separately with `playlist!add <playlist> <track>`.
 
+Track management supports `track!rename <track> <new-name>` and
+`track!delete <track>` (and corresponding `/track` actions). The API enforces
+permissions; deletion is a soft delete.
+
 Playlist management uses `playlist!new <playlist>`, `playlist!list`,
 `playlist!add <playlist> <track> [track ...]`,
 `playlist!remove <playlist> <track> [track ...]`, and
@@ -68,17 +72,22 @@ configured command prefix, if any, precedes `playlist`.
 
 `pr!` picks from all active tracks; `pr!playlist memes` picks from a named
 playlist. Other selections are `mostplayed`, `myuploads`, `playhistory`, and
-`uploadhistory`, e.g. `pr!mostplayed 10`. `list!` uses the same selections,
+`uploadhistory`, e.g. `pr!mostplayed --limit 10`. `list!` uses the same selections,
 including `list!playlist memes`; `list!playlists` lists playlist names. Ranked
-and history lengths default to 25 and are capped at 100. Full-library listing
-has a reply-size limit; a better browsing experience is planned separately.
+and history lengths default to 25 and are capped at 100. Track and history
+results are paginated: `list! --page 2`, `list!playlist memes --page 2`, and
+`list!mostplayed --limit 25 --page 2` select the second page. `--limit` controls
+results per page (1–100, default 25). Slash `/list` has `page` and `limit`
+options. `list!playlists` is not paginated.
+Results use tables; alphabetically sorted tracks and playlists have letter
+headings. `Direct plays` counts ordinary direct plays, not all playback types.
+History tables show UTC timestamps and mark deleted or missing tracks.
 
 Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
 `farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
-resolves unique track or playlist names; disambiguate with `set track <name>`
-or `set playlist <name>`. Farewell playlists must currently be nonempty and
-contain only tracks shorter than four seconds. Automatic voice events are a
-separate follow-up.
+resolves unique track or playlist names; use `set <name> --track` or
+`set <name> --playlist` to disambiguate a name collision. Farewell playlists must currently be nonempty and
+contain only tracks shorter than four seconds.
 
 Set `COMMAND_PREFIX` to an empty string for unprefixed production commands. If
 unset, it defaults to `kb`.
@@ -92,6 +101,9 @@ Automatic greetings play when a human joins voice from a disconnected state;
 farewells play when a human disconnects. Channel moves do not trigger either.
 Playlist farewells select active tracks shorter than four seconds. Events are
 skipped while playback is busy; overlapping playback is a separate release task.
+Set `VOICE_EVENTS_ENABLED=false` to disable automatic greetings and farewells,
+for example while v1 and v2 run together. It defaults to `true`; manual voice
+commands remain available and still require the voice-state intent.
 
 `COMMAND_PREFIX` and `COMMAND_POSTFIX` control text command names. For a beta
 alongside v1, set `COMMAND_PREFIX=` and `COMMAND_POSTFIX=2`; for example,
@@ -99,7 +111,7 @@ alongside v1, set `COMMAND_PREFIX=` and `COMMAND_POSTFIX=2`; for example,
 names are registered independently and are not affected by these settings.
 
 `search!<words>` searches tracks and playlists through the shared search API;
-append `type:tracks` or `type:playlists` to narrow the results. Slash search
+append `--type tracks` or `--type playlists` to narrow the results. Slash search
 uses the same API and returns private responses.
 
 Run `npm run register:commands` with `DISCORD_BOT_TOKEN` and

@@ -51,14 +51,15 @@ export async function startGateway(
     options.playback ??
     (!options.client ? new PlaybackService(api, new DiscordVoicePlatform(client as Client, log), log) : undefined);
   const replies = new PrivateReplies(config, log);
-  const voiceEvents =
-    options.voiceEvents ??
-    (playback
-      ? new AutomaticVoiceEvents(api, playback, log, (guildId, userId, channelId) => {
-          const state = (client as Client).guilds?.cache.get(guildId)?.voiceStates.cache.get(userId);
-          return state !== undefined && state.channelId === channelId;
-        })
-      : undefined);
+  const voiceEvents = config.VOICE_EVENTS_ENABLED
+    ? (options.voiceEvents ??
+      (playback
+        ? new AutomaticVoiceEvents(api, playback, log, (guildId, userId, channelId) => {
+            const state = (client as Client).guilds?.cache.get(guildId)?.voiceStates.cache.get(userId);
+            return state !== undefined && state.channelId === channelId;
+          })
+        : undefined))
+    : undefined;
   const dispatcher = new Dispatcher(config, api, replies, log, undefined, Date.now, playback);
   let closed = false;
   let stopping: Promise<void> | undefined;
@@ -112,7 +113,7 @@ export async function startGateway(
   };
   client.on(Events.MessageCreate, message);
   client.on(Events.InteractionCreate, interaction);
-  client.on(Events.VoiceStateUpdate, voiceStateUpdate);
+  if (config.VOICE_EVENTS_ENABLED) client.on(Events.VoiceStateUpdate, voiceStateUpdate);
   client.on(Events.ClientReady, ready);
   client.on(Events.Error, error);
   client.on(Events.ShardError, error);
