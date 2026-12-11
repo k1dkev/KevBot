@@ -95,6 +95,9 @@ export function SideBar() {
   return (
     <aside className="kb-sidebar">
       <div className="kb-sb-section-label">Library</div>
+      <SbItem active={pathname === "/preview"} onClick={() => router.push("/preview")}>
+        Preview audio
+      </SbItem>
       <SbItem
         active={isMyUploadsActive}
         disabled={!user}

@@ -137,6 +137,7 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     path: string,
     init?: RequestInit,
     query?: Record<string, string | number | boolean | undefined>,
+    bytes = false,
   ): Promise<T> {
     const method = (init?.method ?? "GET").toUpperCase() as ApiMethod;
     let unauthReason: UnauthenticatedReason | undefined;
@@ -153,7 +154,7 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
       const headers = new Headers(init?.headers ?? {});
       headers.set("Authorization", `Bearer ${auth.getToken()}`);
       try {
-        return await transport.request<T>(path, {
+        const options = {
           method,
           query,
           headers,
@@ -161,7 +162,15 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
           credentials: init?.credentials ?? "same-origin",
           cache: init?.cache,
           signal: init?.signal ?? undefined,
-        });
+        };
+        if (bytes) {
+          return (await transport.requestBytes(path, {
+            ...options,
+            accept: "audio/mpeg",
+            expectedContentType: /^audio\/mpeg(?:\s*;|$)/i,
+          })) as T;
+        }
+        return await transport.request<T>(path, options);
       } catch (error) {
         if (!(error instanceof SharedApiError) || error.status !== 401) throw error;
         auth.setToken(null);
@@ -233,6 +242,13 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     baseUrl,
     authEvents,
     auth: { exchangeDiscordCode, logout, fetchMe },
+    audio: {
+      normalize: (file: File, signal?: AbortSignal) => {
+        const body = new FormData();
+        body.append("file", file);
+        return doFetch<Uint8Array>("/v1/audio/normalize", { method: "POST", body, signal }, undefined, true);
+      },
+    },
     tracks: {
       fetch: trackQuery,
       get: (id: number | string) => doFetch<ApiTrack>(`/v1/tracks/${encodeURIComponent(String(id))}`),

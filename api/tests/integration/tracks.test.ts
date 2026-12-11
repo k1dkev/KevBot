@@ -427,13 +427,14 @@ describe("GET /v1/tracks/:id/stream", () => {
   });
 
   it("returns error if range provided is not valid", async () => {
-    const res = await request(app).get(`/v1/tracks/51/stream`).set("Range", "bytes=0-1000000000000").expect(416);
+    const res = await request(app).get(`/v1/tracks/51/stream`).set("Range", "bytes=1000000000000-").expect(416);
     expect(res.body).toEqual({
       statusCode: 416,
       error: "Requested Range Not Satisfiable",
       message: expect.any(String),
     });
-    expect(res.body?.message).toMatch(/requested range not satisfiable \d*-\d*/i);
+    expect(res.body?.message).toMatch(/requested range not satisfiable/i);
+    expect(res.headers["content-range"]).toMatch(/^bytes \*\/\d+$/);
   });
 });
 
