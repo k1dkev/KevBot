@@ -118,3 +118,15 @@ Run `npm run register:commands` with `DISCORD_BOT_TOKEN` and
 `DISCORD_APPLICATION_ID` set to register slash commands. Set `DISCORD_GUILD_ID`
 for guild-scoped registration; omit it for global registration. Registration
 replaces this application's command set in the selected scope.
+
+### Release registration
+
+The `[Bot] Register slash commands` workflow registers the selected ref using a
+protected GitHub environment. Configure `DISCORD_BOT_TOKEN` as an environment
+secret and `DISCORD_APPLICATION_ID` as an environment variable; for guild
+registration also set `DISCORD_GUILD_ID`. Select `guild` for beta or `global`
+for production, verify the selected ref, application and scope, then enter
+`REGISTER`. Registration replaces the complete command set in that scope and
+verifies command names and option names/types afterwards. Global propagation in
+Discord may take time. This is an explicit release step: the repository does not
+yet have a bot deployment workflow, so it is not automatically invoked by deploy.

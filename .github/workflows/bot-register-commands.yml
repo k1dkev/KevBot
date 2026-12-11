@@ -1,0 +1,55 @@
+name: "[Bot] Register slash commands"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        required: true
+        type: environment
+        description: Protected environment with the intended bot credentials
+      scope:
+        required: true
+        type: choice
+        options: [guild, global]
+      confirm:
+        required: true
+        type: string
+        description: Type REGISTER to replace commands in the selected scope
+
+permissions:
+  contents: read
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: bot/package-lock.json
+      - run: npm ci
+        working-directory: bot
+      - name: Register and verify selected scope
+        working-directory: bot
+        shell: bash
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_APPLICATION_ID: ${{ vars.DISCORD_APPLICATION_ID }}
+          CONFIGURED_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          SCOPE: ${{ inputs.scope }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRM" == REGISTER ]] || { echo "Confirmation must be REGISTER" >&2; exit 1; }
+          if [[ "$SCOPE" == guild ]]; then
+            [[ -n "$CONFIGURED_GUILD_ID" ]] || { echo "Missing DISCORD_GUILD_ID environment variable" >&2; exit 1; }
+            export DISCORD_GUILD_ID="$CONFIGURED_GUILD_ID"
+          elif [[ "$SCOPE" != global ]]; then
+            echo "Invalid command scope" >&2; exit 1
+          fi
+          echo "Registering application $DISCORD_APPLICATION_ID in $SCOPE scope${DISCORD_GUILD_ID:+ for guild $DISCORD_GUILD_ID}"
+          npm run register:commands
