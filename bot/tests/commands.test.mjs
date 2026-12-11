@@ -7,6 +7,7 @@ import { ApiClientError } from "../dist/api-client.js";
 import { config, logs, message } from "./helpers.mjs";
 
 const examples = {
+  track: ["delete", "clip"],
   p: ["clip"],
   pr: [],
   raid: ["clip", "3"],
@@ -20,10 +21,10 @@ const examples = {
 };
 test("registry contains exactly all 18 accepted names; help derives actual implementation status", () => {
   assert.deepEqual(commands.map((item) => item.name).sort(), Object.keys(examples).sort());
-  assert.equal(commandRegistry.size, 10);
+  assert.equal(commandRegistry.size, 11);
   assert.deepEqual(
     commands.filter((item) => item.execute).map((item) => item.name),
-    ["p", "pr", "raid", "list", "search", "upload", "help", "greeting", "farewell", "playlist"],
+    ["p", "pr", "raid", "list", "search", "upload", "help", "greeting", "farewell", "track", "playlist"],
   );
   const help = renderHelp("prefix");
   for (const entry of commands)
@@ -51,7 +52,7 @@ for (const [command, tokens] of Object.entries(examples)) {
         return "Playback completed.";
       },
     };
-    if (["playlist", "greeting", "farewell", "list", "upload", "search"].includes(command)) return;
+    if (["playlist", "track", "greeting", "farewell", "list", "upload", "search"].includes(command)) return;
     for (const guildId of [null, "3334567890123456789"]) {
       const replies = new PrivateReplies(cfg, log);
       const dispatcher = new Dispatcher(cfg, api, replies, log, undefined, Date.now, playback);
@@ -77,12 +78,12 @@ for (const [command, tokens] of Object.entries(examples)) {
 test("typed sources cannot shadow playlist names, and allcats/all remain ordinary names", () => {
   for (const selector of helpSelectors) assert.doesNotThrow(() => commandRegistry.get("help").validate([selector]));
   for (const [alias, type] of Object.entries(greetingTypes))
-    assert.equal(commandRegistry.get("greeting").validate(["set", alias, "clip"]).greetingType, type);
+    assert.equal(commandRegistry.get("greeting").validate(["set", "clip", `--${alias}`]).greetingType, type);
   for (const name of ["all", "allcats", "mostplayed", "playhistory", "uploadhistory"])
     assert.deepEqual(commandRegistry.get("pr").validate(["playlist", name]).pool, { type: "playlist", name });
   assert.deepEqual(commandRegistry.get("pr").validate([]).pool, { type: "all_tracks" });
   assert.deepEqual(commandRegistry.get("pr").validate(["mostplayed"]).pool, { type: "most_played" });
-  assert.equal(commandRegistry.get("pr").validate(["mostplayed", "100"]).limit, 100);
+  assert.equal(commandRegistry.get("pr").validate(["mostplayed", "--limit", "100"]).limit, 100);
   assert.doesNotThrow(() => commandRegistry.get("playlist").validate(["new", "allcats"]));
   for (const obsolete of ["newcategory", "delcategory", "addtocat", "delfromcat", "addcatsto", "delcatsfrom"])
     assert.equal(commandRegistry.has(obsolete), false);
@@ -241,4 +242,39 @@ test("configured postfix routes beta commands without responding to legacy comma
   await dispatcher.handle(event.event);
   assert.equal(calls.length, 1);
   assert.match(event.dms[0].content, /played/);
+});
+
+test("random, greeting and search flags reject ambiguous or retired forms", () => {
+  const random = commandRegistry.get("pr").validate;
+  assert.equal(random(["mostplayed", "--limit", "10"]).limit, 10);
+  assert.equal(random(["--limit", "20", "playhistory"]).limit, 20);
+  for (const tokens of [
+    ["mostplayed", "10"],
+    ["--limit", "3"],
+    ["mostplayed", "--limit", "0"],
+    ["mostplayed", "--limit", "1", "--limit", "2"],
+  ])
+    assert.throws(() => random(tokens));
+  for (const kind of ["greeting", "farewell"]) {
+    const validate = commandRegistry.get(kind).validate;
+    assert.equal(validate(["set", "same", "--track"]).greetingType, "track");
+    assert.equal(validate(["set", "same", "--playlist"]).greetingType, "playlist");
+    for (const tokens of [
+      ["set", "track", "same"],
+      ["set", "same", "--track", "--playlist"],
+      ["get", "--track"],
+      ["set", "same", "--unknown"],
+    ])
+      assert.throws(() => validate(tokens));
+  }
+  const search = commandRegistry.get("search").validate;
+  assert.equal(search(["cats", "--type", "tracks"]).searchType, "tracks");
+  assert.equal(search(["--type", "playlists", "cats"]).searchQuery, "cats");
+  for (const tokens of [
+    ["cats", "type:tracks"],
+    ["cats", "--type"],
+    ["cats", "--type", "users"],
+    ["cats", "--type", "tracks", "--type", "both"],
+  ])
+    assert.throws(() => search(tokens));
 });

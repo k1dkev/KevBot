@@ -1,3 +1,4 @@
+import { manageTrack } from "./track-commands.js";
 import { searchLibrary } from "./search-command.js";
 import { uploadTrack } from "./upload-commands.js";
 import type { CommandAttachment } from "./replies.js";
@@ -27,6 +28,7 @@ export interface ParsedArgs {
   tokens: string[];
   pool?: PlaybackPool;
   limit?: number;
+  page?: number;
   greetingType?: "track" | "playlist";
   trackName?: string;
   channelNumber?: number;
@@ -86,11 +88,33 @@ function pool(tokens: string[]): ParsedArgs {
     throw new UsageError("Use playlist, mostplayed, myuploads, playhistory, or uploadhistory.");
   const type = sourceNames[action as keyof typeof sourceNames];
   const bounded = type !== "my_uploads";
-  count(rest, 0, bounded ? 1 : 0);
-  if (rest[0] !== undefined && (!/^[1-9]\d*$/.test(rest[0]) || Number(rest[0]) > 100))
-    throw new UsageError("Length must be from 1 through 100.");
-  return { tokens, pool: { type }, ...(bounded ? { limit: Number(rest[0] ?? 25) } : {}) };
+  if (rest.length) throw new UsageError("Use --limit <number> instead of a positional length.");
+  return { tokens, pool: { type }, ...(bounded ? { limit: 25 } : {}) };
 }
+function randomPool(tokens: string[]): ParsedArgs {
+  const sourceTokens: string[] = [];
+  let limit: number | undefined;
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!;
+    if (!token.startsWith("--")) {
+      sourceTokens.push(token);
+      continue;
+    }
+    if (token !== "--limit" || limit !== undefined) throw new UsageError("Use --limit at most once.");
+    const value = tokens[++index];
+    if (!value || !/^[1-9]\d*$/.test(value) || Number(value) > 100)
+      throw new UsageError("--limit must be from 1 through 100.");
+    limit = Number(value);
+  }
+  const parsed = pool(sourceTokens);
+  if (
+    limit !== undefined &&
+    (parsed.pool?.type === "all_tracks" || parsed.pool?.type === "playlist" || parsed.pool?.type === "my_uploads")
+  )
+    throw new UsageError("--limit is supported for mostplayed, playhistory, and uploadhistory.");
+  return { ...parsed, ...(limit === undefined ? {} : { limit }) };
+}
+
 function preference(tokens: string[]): ParsedArgs {
   const [action, ...args] = tokens;
   if (action === "get" || action === "clear") {
@@ -99,20 +123,35 @@ function preference(tokens: string[]): ParsedArgs {
   }
   if (action !== "set") throw new UsageError("Use set, get, or clear.");
   count(args, 1, 2);
-  const explicit = args.length === 2 ? args[0] : undefined;
-  if (explicit && explicit !== "track" && explicit !== "playlist") throw new UsageError("Choose track or playlist.");
-  const value = args.at(-1);
+  const [value, flag] = args;
+  if (flag && flag !== "--track" && flag !== "--playlist") throw new UsageError("Use set <name> [--track|--playlist].");
+  const explicit = flag?.slice(2) as "track" | "playlist" | undefined;
   name(value, explicit === "track" ? 15 : 45);
-  return { tokens, greetingType: explicit as "track" | "playlist" | undefined };
+  return { tokens, greetingType: explicit };
 }
 function search(tokens: string[]): ParsedArgs {
-  count(tokens, 1, 21);
-  const typeToken = tokens.at(-1)?.match(/^type:(both|tracks|playlists)$/)?.[1] as
-    "both" | "tracks" | "playlists" | undefined;
-  const query = (typeToken ? tokens.slice(0, -1) : tokens).join(" ").trim();
+  count(tokens, 1, 23);
+  const queryTokens: string[] = [];
+  let type: "both" | "tracks" | "playlists" | undefined;
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index]!;
+    if (/^type:(both|tracks|playlists)$/.test(token))
+      throw new UsageError("Use --type <both|tracks|playlists> instead of type:<value>.");
+    if (!token.startsWith("--")) {
+      queryTokens.push(token);
+      continue;
+    }
+    if (token !== "--type" || type !== undefined) throw new UsageError("Use --type at most once.");
+    const value = tokens[++index];
+    if (value !== "both" && value !== "tracks" && value !== "playlists")
+      throw new UsageError("--type must be both, tracks, or playlists.");
+    type = value;
+  }
+  const query = queryTokens.join(" ").trim();
   if (!query || query.length > 100) throw new UsageError("Search text must contain 1–100 characters.");
-  return { tokens, searchQuery: query, searchType: typeToken ?? "both" };
+  return { tokens, searchQuery: query, searchType: type ?? "both" };
 }
+
 const playlistCommand = (tokens: string[]): ParsedArgs => {
   const [action, ...args] = tokens;
   if (action === "list") {
@@ -161,10 +200,10 @@ export const commands: readonly CommandDefinition[] = [
   },
   {
     name: "pr",
-    usage: "pr![playlist <name>|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
+    usage: "pr![playlist <name>|mostplayed|myuploads|playhistory|uploadhistory] [--limit <number>]",
     description: "Play a random track from a typed source or named playlist.",
     guildOnly: true,
-    validate: pool,
+    validate: randomPool,
     execute: ({ args, authorDiscordId, guildId, voiceChannelId, playback }) => {
       if (!playback || !guildId) throw new PlaybackError("closed");
       return playback.play({
@@ -203,15 +242,46 @@ export const commands: readonly CommandDefinition[] = [
   },
   {
     name: "list",
-    usage: "list![playlist <name>|playlists|mostplayed [length]|myuploads|playhistory [length]|uploadhistory [length]]",
+    usage:
+      "list![playlist <name>|playlists|mostplayed|myuploads|playhistory|uploadhistory] [--limit <number>] [--page <number>]",
     description: "List tracks, playlists, or history.",
     guildOnly: false,
-    validate: (tokens) => (tokens[0] === "playlists" ? (count(tokens, 1), { tokens }) : pool(tokens)),
+    validate: (tokens) => {
+      const sourceTokens: string[] = [];
+      let page = 1;
+      let limit: number | undefined;
+      const seen = new Set<string>();
+      for (let index = 0; index < tokens.length; index++) {
+        const token = tokens[index]!;
+        if (!token.startsWith("--")) {
+          sourceTokens.push(token);
+          continue;
+        }
+        if ((token !== "--page" && token !== "--limit") || seen.has(token))
+          throw new UsageError("Use --page and --limit at most once each.");
+        seen.add(token);
+        const value = tokens[++index];
+        const max = token === "--page" ? 1000000 : 100;
+        if (!value || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) > max)
+          throw new UsageError(`${token} must be from 1 through ${max}.`);
+        if (token === "--page") page = Number(value);
+        else limit = Number(value);
+      }
+      if (sourceTokens[0] === "playlists") {
+        count(sourceTokens, 1);
+        if (seen.size) throw new UsageError("Playlist listing does not support --page or --limit yet.");
+        return { tokens: sourceTokens };
+      }
+      const parsed = pool(sourceTokens);
+      if (sourceTokens.length > (sourceTokens[0] === "playlist" ? 2 : 1))
+        throw new UsageError("Use --limit <number> to choose the page size.");
+      return { ...parsed, ...(limit === undefined ? {} : { limit }), page };
+    },
     execute: (context) => (context.args.tokens[0] === "playlists" ? listPlaylists(context) : listLibrary(context)),
   },
   {
     name: "search",
-    usage: "search!query [type:both|type:tracks|type:playlists]",
+    usage: "search!query [--type both|tracks|playlists]",
     description: "Search tracks and playlists.",
     guildOnly: false,
     validate: search,
@@ -246,13 +316,13 @@ export const commands: readonly CommandDefinition[] = [
   },
   ...(["greeting", "farewell"] as const).map((kind): CommandDefinition => ({
     name: kind,
-    usage: `${kind}!set [track|playlist] <name> | ${kind}!get | ${kind}!clear`,
+    usage: `${kind}!set <name> [--track|--playlist] | ${kind}!get | ${kind}!clear`,
     description: `Manage your ${kind}.`,
     guildOnly: false,
     validate: preference,
     execute: (context) => {
       const [action, ...args] = context.args.tokens;
-      const selected = { ...context, args: { ...context.args, tokens: action === "set" ? [args.at(-1)!] : [] } };
+      const selected = { ...context, args: { ...context.args, tokens: action === "set" ? [args[0]!] : [] } };
       if (kind === "greeting") {
         if (action === "set") return preferenceCommands.setGreeting(selected);
         if (action === "get") return preferenceCommands.getGreeting(selected);
@@ -263,6 +333,21 @@ export const commands: readonly CommandDefinition[] = [
       return preferenceCommands.deleteFarewell(selected);
     },
   })),
+  {
+    name: "track",
+    usage: "track!rename <track> <new-name> | track!delete <track>",
+    description: "Rename or delete a track you own.",
+    guildOnly: false,
+    validate: (tokens) => {
+      const [action, ...args] = tokens;
+      if (action === "rename") count(args, 2);
+      else if (action === "delete") count(args, 1);
+      else throw new UsageError("Use track!rename or track!delete.");
+      args.forEach((value) => name(value, 15));
+      return { tokens };
+    },
+    execute: manageTrack,
+  },
   {
     name: "playlist",
     usage: "playlist!new|delete|add|remove|list ...",
@@ -307,7 +392,7 @@ export function renderHelp(prefix: string, postfix = ""): string {
     "Random and list sources: playlist <name>, mostplayed, myuploads, playhistory, uploadhistory.",
     "Use playlist <name> to select a playlist; names are not reserved.",
     "Ranked/history defaults are 25, maximum 100. Tracks and playlists named allcats or all are ordinary names.",
-    "Set a greeting or farewell by unique name, or specify track or playlist before the name.",
+    "Set a greeting or farewell by unique name, or append --track or --playlist to disambiguate.",
   ].join("\n\n");
 }
 

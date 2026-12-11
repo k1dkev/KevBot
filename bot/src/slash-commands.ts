@@ -69,7 +69,7 @@ const commandSpecs: CommandSpec[] = [
     options: [
       option.string("source", "Built-in library source", false, { choices: sourceChoices }),
       option.string("playlist", "Playlist name", false, { maxLength: 45 }),
-      option.integer("length", "Ranked/history pool length (1–100)", false, { minValue: 1, maxValue: 100 }),
+      option.integer("limit", "Ranked/history pool limit (1–100)", false, { minValue: 1, maxValue: 100 }),
     ],
   },
   {
@@ -88,7 +88,8 @@ const commandSpecs: CommandSpec[] = [
         choices: [...sourceChoices, { name: "Playlists", value: "playlists" }],
       }),
       option.string("playlist", "Playlist name", false, { maxLength: 45 }),
-      option.integer("length", "Ranked/history result length (1–100)", false, { minValue: 1, maxValue: 100 }),
+      option.integer("limit", "Results per page (1–100)", false, { minValue: 1, maxValue: 100 }),
+      option.integer("page", "Page number", false, { minValue: 1, maxValue: 1000000 }),
     ],
   },
   {
@@ -129,6 +130,17 @@ const commandSpecs: CommandSpec[] = [
       }),
     ],
   })),
+  {
+    name: "track",
+    description: "Rename or delete a track.",
+    options: [
+      option.string("action", "Choose an action", true, {
+        choices: ["rename", "delete"].map((value) => ({ name: value, value })),
+      }),
+      option.string("name", "Current track name", true, { maxLength: 15 }),
+      option.string("new_name", "New name for rename", false, { maxLength: 15 }),
+    ],
+  },
   {
     name: "playlist",
     description: "Manage playlists.",
@@ -192,10 +204,10 @@ function splitNames(value: string | null): string[] {
 function sourceTokens(interaction: ChatInputCommandInteraction): string[] {
   const source = interaction.options.getString("source");
   const playlist = interaction.options.getString("playlist");
-  const length = interaction.options.getInteger("length");
+  const length = interaction.options.getInteger("limit");
   if (source && playlist) throw new Error("Choose a source or playlist, not both.");
   const tokens = playlist ? ["playlist", playlist] : source && source !== "all" ? [source] : [];
-  if (length !== null) tokens.push(String(length));
+  if (length !== null) tokens.push("--limit", String(length));
   return tokens;
 }
 
@@ -205,10 +217,15 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
     case "p":
       return [get("track")];
     case "pr":
-    case "list":
       return sourceTokens(interaction);
+    case "list": {
+      const tokens = sourceTokens(interaction);
+      const page = interaction.options.getInteger("page");
+      if (page != null) tokens.push("--page", String(page));
+      return tokens;
+    }
     case "search":
-      return [get("query"), `type:${interaction.options.getString("type") ?? "both"}`];
+      return [get("query"), "--type", interaction.options.getString("type") ?? "both"];
     case "raid":
       return [get("track"), String(interaction.options.getInteger("channel_number", true))];
     case "upload": {
@@ -222,7 +239,13 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
       const action = get("action");
       const name = interaction.options.getString("name");
       const type = interaction.options.getString("type");
-      return [action, ...(type ? [type] : []), ...(name ? [name] : [])];
+      return [action, ...(name ? [name] : []), ...(type ? [`--${type}`] : [])];
+    }
+    case "track": {
+      const action = get("action");
+      const name = get("name");
+      const newName = interaction.options.getString("new_name");
+      return [action, name, ...(newName ? [newName] : [])];
     }
     case "playlist": {
       const action = get("action");
