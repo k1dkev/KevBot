@@ -31,3 +31,41 @@ test("legacy commands return a hint without calling API", async () => {
   dispatcher.close();
   replies.close();
 });
+
+test("old random and list selectors return actionable hints without playback", async () => {
+  assert.match(legacyHint("pr", ["all"], "", "2"), /Use pr2! for all tracks/);
+  assert.match(legacyHint("list", ["cats"], "", ""), /list!playlists/);
+  assert.match(legacyHint("list", ["emptycats"], "", ""), /not supported/);
+  assert.match(legacyHint("pr", ["memes"], "", ""), /pr!playlist <name>/);
+  assert.equal(legacyHint("pr", ["mostplayed"], "", ""), undefined);
+  assert.equal(legacyHint("list", ["playlist", "memes"], "", ""), undefined);
+  const cfg = config();
+  const { log } = logs();
+  const replies = new PrivateReplies(cfg, log);
+  let operations = 0;
+  const dispatcher = new Dispatcher(
+    cfg,
+    {
+      request() {
+        operations++;
+      },
+    },
+    replies,
+    log,
+    undefined,
+    Date.now,
+    {
+      play() {
+        operations++;
+      },
+    },
+  );
+  for (const command of ["kbpr!all", "kblist!cats", "kbpr!memes"]) {
+    const event = message(command);
+    await dispatcher.handle(event.event);
+    assert.match(event.dms[0].content, /No command was run/);
+  }
+  assert.equal(operations, 0);
+  dispatcher.close();
+  replies.close();
+});
