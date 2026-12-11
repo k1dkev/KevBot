@@ -75,12 +75,21 @@ export function usersServiceFactory(
     if (greeting_track_id) {
       const track = await tracksService.getTrackById(greeting_track_id);
       if (track.deleted_at) throw Boom.notFound("Track not found");
+      if (config.maxGreetingDurationInSeconds !== undefined && track.duration >= config.maxGreetingDurationInSeconds)
+        throw Boom.badRequest(`Greeting duration must be less than ${config.maxGreetingDurationInSeconds} seconds`);
     }
     if (greeting_playlist_id) {
       const playlist = await playlistsService.getPlaylistById(greeting_playlist_id);
       if (playlist.deleted_at) throw Boom.notFound("Playlist not found");
-      if (!(await playlistsService.getPlaylistTracks(greeting_playlist_id)).length)
-        throw Boom.badRequest("Greeting playlist must not be empty");
+      const tracks = await playlistsService.getPlaylistTracks(greeting_playlist_id);
+      if (!tracks.length) throw Boom.badRequest("Greeting playlist must not be empty");
+      if (
+        config.maxGreetingDurationInSeconds !== undefined &&
+        tracks.some((track) => track.duration >= config.maxGreetingDurationInSeconds!)
+      )
+        throw Boom.badRequest(
+          `Greeting playlist tracks must be shorter than ${config.maxGreetingDurationInSeconds} seconds`,
+        );
     }
     await db
       .insertInto("user_greetings")
