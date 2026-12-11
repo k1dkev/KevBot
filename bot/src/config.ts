@@ -12,6 +12,10 @@ const configSchema = z.object({
     .max(16)
     .regex(/^[a-z0-9]*$/)
     .default(""),
+  VOICE_EVENTS_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   API_BASE_URL: z
     .string()
     .url()

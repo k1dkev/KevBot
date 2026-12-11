@@ -87,8 +87,7 @@ Use `greeting!set <name>`, `greeting!get`, and `greeting!clear`; use
 `farewell!set <name>`, `farewell!get`, and `farewell!clear` for farewells. Set
 resolves unique track or playlist names; use `set <name> --track` or
 `set <name> --playlist` to disambiguate a name collision. Farewell playlists must currently be nonempty and
-contain only tracks shorter than four seconds. Automatic voice events are a
-separate follow-up.
+contain only tracks shorter than four seconds.
 
 Set `COMMAND_PREFIX` to an empty string for unprefixed production commands. If
 unset, it defaults to `kb`.
@@ -102,6 +101,9 @@ Automatic greetings play when a human joins voice from a disconnected state;
 farewells play when a human disconnects. Channel moves do not trigger either.
 Playlist farewells select active tracks shorter than four seconds. Events are
 skipped while playback is busy; overlapping playback is a separate release task.
+Set `VOICE_EVENTS_ENABLED=false` to disable automatic greetings and farewells,
+for example while v1 and v2 run together. It defaults to `true`; manual voice
+commands remain available and still require the voice-state intent.
 
 `COMMAND_PREFIX` and `COMMAND_POSTFIX` control text command names. For a beta
 alongside v1, set `COMMAND_PREFIX=` and `COMMAND_POSTFIX=2`; for example,

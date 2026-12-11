@@ -19,6 +19,7 @@ test("config validates fields, URL/level/bounds, ignores unknown env, and never 
     { LOG_LEVEL: "secret-canary" },
     { API_REQUEST_TIMEOUT_MS: "Infinity" },
     { API_MAX_CONCURRENT_REQUESTS: "0" },
+    { VOICE_EVENTS_ENABLED: "no" },
   ])
     assert.throws(() => config(overrides), ConfigError);
   const cfg = readConfig({
@@ -28,6 +29,8 @@ test("config validates fields, URL/level/bounds, ignores unknown env, and never 
     UNRELATED_PRIVATE_VALUE: "must-not-be-copied",
   });
   assert.equal(cfg.UNRELATED_PRIVATE_VALUE, undefined);
+  assert.equal(cfg.VOICE_EVENTS_ENABLED, true);
+  assert.equal(config({ VOICE_EVENTS_ENABLED: "false" }).VOICE_EVENTS_ENABLED, false);
   assert.doesNotMatch(JSON.stringify(cfg), /must-not-be-copied/);
   const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url)));
   assert.equal(manifest.dependencies["discord.js"], "14.27.0");
@@ -168,5 +171,25 @@ test("failed/hanging login cleans listeners/resources, and invalidated sessions 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(fatal, 1);
   assert.equal(client.destroys, 1);
+  await runtime.stop();
+});
+
+test("automatic voice events can be disabled without disabling commands", async () => {
+  const client = new StubGateway();
+  const { log } = logs();
+  let handled = 0;
+  const voiceEvents = { handle: async () => handled++, close() {} };
+  const runtime = await startGateway(config({ VOICE_EVENTS_ENABLED: "false" }), log, {
+    client,
+    api: { close() {} },
+    voiceEvents,
+  });
+  client.emit(Events.VoiceStateUpdate, {}, {});
+  const event = message("kbHELP!KB", { guildId: null });
+  client.emit(Events.MessageCreate, event.event);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(handled, 0);
+  assert.equal(client.listenerCount(Events.VoiceStateUpdate), 0);
+  assert.ok(event.dms.length > 0);
   await runtime.stop();
 });
