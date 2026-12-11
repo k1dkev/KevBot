@@ -1,3 +1,4 @@
+import { legacyHint } from "./legacy-hints.js";
 import { randomUUID } from "node:crypto";
 import { ApiClientError, apiUserMessage, BotApiClient, discordIdSchema } from "./api-client.js";
 import { commandRegistry, parseCommand, UsageError, type CommandDefinition } from "./commands.js";
@@ -75,6 +76,8 @@ export class Dispatcher {
     try {
       const command = parseCommand(message.content, this.config.COMMAND_PREFIX, this.config.COMMAND_POSTFIX);
       if (!command) throw new UsageError("Invalid command prefix.");
+      const hint = legacyHint(command.command, command.tokens, this.config.COMMAND_PREFIX, this.config.COMMAND_POSTFIX);
+      if (hint) throw new UsageError(hint);
       definition = this.registry.get(command.command);
       if (!definition)
         throw new UsageError(
