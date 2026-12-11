@@ -40,13 +40,18 @@ export function splitReply(content: string, limit = 2000, maxMessages = 8): stri
     const data = header.length ? lines.slice(4) : lines;
     let current = [...header];
     const chunks: string[] = [];
-    for (const line of data) {
-      if (`\`\`\`\n${[...current, line].join("\n")}\n\`\`\``.length > limit) {
+    let section: string | undefined;
+    for (let index = 0; index < data.length; index++) {
+      const line = data[index]!;
+      const newSection = header.length > 0 && /^\| [A-Z#]\s+\|$/.test(line) && data[index + 1] === header[1];
+      const item = newSection ? `${line}\n${data[++index]}` : line;
+      if (`\`\`\`\n${[...current, item].join("\n")}\n\`\`\``.length > limit) {
         if (current.length === header.length) throw new Error("A reply line exceeds the message budget");
         chunks.push(`\`\`\`\n${current.join("\n")}\n\`\`\``);
-        current = [...header];
+        current = [...header, ...(!newSection && section ? [section, header[1]!] : [])];
       }
-      current.push(line);
+      current.push(item);
+      if (newSection) section = line;
       if (`\`\`\`\n${current.join("\n")}\n\`\`\``.length > limit)
         throw new Error("A reply line exceeds the message budget");
     }
