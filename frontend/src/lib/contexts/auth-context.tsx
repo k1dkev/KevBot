@@ -139,19 +139,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // TODO(discord-auth): There should be a detected config for redirect URL
     const redirectTarget = options?.redirect && options.redirect.startsWith("/") ? options.redirect : "/tracks";
 
-    const stateKey = (() => {
-      try {
-        // TODO: do i really need to catch this error?
-        return crypto.randomUUID();
-      } catch {
-        return Math.random().toString(36).slice(2);
-      }
-    })();
-
+    let stateKey: string;
     try {
+      stateKey = crypto.randomUUID();
       sessionStorage.setItem(`oauth-state:${stateKey}`, JSON.stringify({ redirect: redirectTarget }));
     } catch (error) {
-      log.warn({ err: error }, "auth.redirect.persist.failed");
+      log.warn({ err: error }, "auth.state.create.failed");
+      window.alert("Could not start sign in. Please allow session storage and try again.");
+      return;
     }
 
     const params = new URLSearchParams({

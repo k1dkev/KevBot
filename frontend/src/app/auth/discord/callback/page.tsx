@@ -27,25 +27,26 @@ function CallbackContent() {
     const stateParam = searchParams.get("state");
 
     let redirectTarget = DEFAULT_REDIRECT;
-    if (stateParam) {
+    let validState = false;
+    if (stateParam && /^[0-9a-f-]{36}$/i.test(stateParam)) {
       const storageKey = `oauth-state:${stateParam}`;
       try {
         const stored = sessionStorage.getItem(storageKey);
+        sessionStorage.removeItem(storageKey);
         if (stored) {
           const parsed = JSON.parse(stored) as { redirect?: string | null };
-          if (parsed?.redirect && parsed.redirect.startsWith("/")) {
+          validState = parsed !== null && typeof parsed === "object";
+          if (parsed?.redirect && parsed.redirect.startsWith("/") && !parsed.redirect.startsWith("//")) {
             redirectTarget = parsed.redirect;
           }
         }
       } catch (storageError) {
-        log.warn({ err: storageError }, "oauth.redirect.resolve.failed");
-      } finally {
-        try {
-          sessionStorage.removeItem(storageKey);
-        } catch (cleanupError) {
-          log.warn({ err: cleanupError }, "oauth.redirect.cleanup.failed");
-        }
+        log.warn({ err: storageError }, "oauth.state.invalid");
       }
+    }
+    if (!validState) {
+      router.replace("/login?error=invalid_state");
+      return;
     }
 
     if (error) {

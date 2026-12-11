@@ -52,6 +52,9 @@ function LoginContent() {
               signing in again.
             </p>
           )}
+          {searchParams.get("error") === "invalid_state" && (
+            <p role="alert">Your sign-in request expired or could not be verified. Please try again.</p>
+          )}
           {searchParams.get("error") === "exchange_failed" && <p role="alert">Sign in failed. Please try again.</p>}
           <LoginButton redirect={redirectTarget} />
           <p className="text-xs text-muted-foreground">
