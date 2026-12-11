@@ -127,6 +127,12 @@ describe("GET /v1/tracks", () => {
     expect(deleted.deleted_at).toEqual(expect.any(String));
   });
 
+  it("treats include_deleted=false as false and rejects invalid boolean values", async () => {
+    const response = await request(app).get("/v1/tracks?include_deleted=false").expect(200);
+    expect(response.body.data.find((track: { name: string }) => track.name === "deletedtrack")).toBeUndefined();
+    await request(app).get("/v1/tracks?include_deleted=invalid").expect(400);
+  });
+
   it("filters by user_id", async () => {
     const res = await request(app).get("/v1/tracks?user_id=1");
     expect(res.status).toBe(200);

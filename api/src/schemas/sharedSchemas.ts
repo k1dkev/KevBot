@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { Config } from "../config/config";
 
+export const queryBoolean = z.union([z.boolean(), z.enum(["true", "false"]).transform((value) => value === "true")]);
+
 function nameValidationFactory(resourceName: string, maxNameLength: number, regex: RegExp, invalidMessage: string) {
   return z
     .string()

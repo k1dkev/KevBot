@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { playlistNameValidationFactory } from "./sharedSchemas";
+import { playlistNameValidationFactory, queryBoolean } from "./sharedSchemas";
 import { Config } from "../config/config";
 
 export function playlistsSchemaFactory(config: Config) {
@@ -8,7 +8,7 @@ export function playlistsSchemaFactory(config: Config) {
   const getPlaylistsQuerySchema = z
     .object({
       name: z.string().optional(),
-      include_deleted: z.coerce.boolean().optional().default(false),
+      include_deleted: queryBoolean.default(false),
     })
     .strict();
 
