@@ -131,6 +131,17 @@ const commandSpecs: CommandSpec[] = [
     ],
   })),
   {
+    name: "track",
+    description: "Rename or delete a track.",
+    options: [
+      option.string("action", "Choose an action", true, {
+        choices: ["rename", "delete"].map((value) => ({ name: value, value })),
+      }),
+      option.string("name", "Current track name", true, { maxLength: 15 }),
+      option.string("new_name", "New name for rename", false, { maxLength: 15 }),
+    ],
+  },
+  {
     name: "playlist",
     description: "Manage playlists.",
     options: [
@@ -229,6 +240,12 @@ export function slashCommandTokens(interaction: ChatInputCommandInteraction): st
       const name = interaction.options.getString("name");
       const type = interaction.options.getString("type");
       return [action, ...(name ? [name] : []), ...(type ? [`--${type}`] : [])];
+    }
+    case "track": {
+      const action = get("action");
+      const name = get("name");
+      const newName = interaction.options.getString("new_name");
+      return [action, name, ...(newName ? [newName] : [])];
     }
     case "playlist": {
       const action = get("action");

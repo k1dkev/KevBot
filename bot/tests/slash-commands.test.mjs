@@ -24,7 +24,7 @@ test("slash definitions cover every registry command once and expose /search", (
   const names = slashCommandDefinitions.map(({ name }) => name);
   assert.equal(new Set(names).size, names.length);
   assert.deepEqual([...names].sort(), [...commandRegistry.keys()].sort());
-  assert.equal(names.length, 10);
+  assert.equal(names.length, 11);
   const search = slashCommandDefinitions.find(({ name }) => name === "search");
   assert.deepEqual(
     search.options.map(({ name }) => name),

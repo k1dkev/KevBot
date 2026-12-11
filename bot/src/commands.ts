@@ -1,3 +1,4 @@
+import { manageTrack } from "./track-commands.js";
 import { searchLibrary } from "./search-command.js";
 import { uploadTrack } from "./upload-commands.js";
 import type { CommandAttachment } from "./replies.js";
@@ -332,6 +333,21 @@ export const commands: readonly CommandDefinition[] = [
       return preferenceCommands.deleteFarewell(selected);
     },
   })),
+  {
+    name: "track",
+    usage: "track!rename <track> <new-name> | track!delete <track>",
+    description: "Rename or delete a track you own.",
+    guildOnly: false,
+    validate: (tokens) => {
+      const [action, ...args] = tokens;
+      if (action === "rename") count(args, 2);
+      else if (action === "delete") count(args, 1);
+      else throw new UsageError("Use track!rename or track!delete.");
+      args.forEach((value) => name(value, 15));
+      return { tokens };
+    },
+    execute: manageTrack,
+  },
   {
     name: "playlist",
     usage: "playlist!new|delete|add|remove|list ...",

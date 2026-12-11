@@ -7,6 +7,7 @@ import { ApiClientError } from "../dist/api-client.js";
 import { config, logs, message } from "./helpers.mjs";
 
 const examples = {
+  track: ["delete", "clip"],
   p: ["clip"],
   pr: [],
   raid: ["clip", "3"],
@@ -20,10 +21,10 @@ const examples = {
 };
 test("registry contains exactly all 18 accepted names; help derives actual implementation status", () => {
   assert.deepEqual(commands.map((item) => item.name).sort(), Object.keys(examples).sort());
-  assert.equal(commandRegistry.size, 10);
+  assert.equal(commandRegistry.size, 11);
   assert.deepEqual(
     commands.filter((item) => item.execute).map((item) => item.name),
-    ["p", "pr", "raid", "list", "search", "upload", "help", "greeting", "farewell", "playlist"],
+    ["p", "pr", "raid", "list", "search", "upload", "help", "greeting", "farewell", "track", "playlist"],
   );
   const help = renderHelp("prefix");
   for (const entry of commands)
@@ -51,7 +52,7 @@ for (const [command, tokens] of Object.entries(examples)) {
         return "Playback completed.";
       },
     };
-    if (["playlist", "greeting", "farewell", "list", "upload", "search"].includes(command)) return;
+    if (["playlist", "track", "greeting", "farewell", "list", "upload", "search"].includes(command)) return;
     for (const guildId of [null, "3334567890123456789"]) {
       const replies = new PrivateReplies(cfg, log);
       const dispatcher = new Dispatcher(cfg, api, replies, log, undefined, Date.now, playback);

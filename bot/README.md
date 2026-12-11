@@ -59,6 +59,10 @@ Attach an MP3 to `upload!` to use its filename as the track name, or use
 `upload!name <track>` to supply a valid name. Add the uploaded track to a
 playlist separately with `playlist!add <playlist> <track>`.
 
+Track management supports `track!rename <track> <new-name>` and
+`track!delete <track>` (and corresponding `/track` actions). The API enforces
+permissions; deletion is a soft delete.
+
 Playlist management uses `playlist!new <playlist>`, `playlist!list`,
 `playlist!add <playlist> <track> [track ...]`,
 `playlist!remove <playlist> <track> [track ...]`, and
