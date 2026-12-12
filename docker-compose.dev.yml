@@ -6,3 +6,4 @@ include:
   - path: api/docker-compose.dev.yml
   - path: tools/docker-compose.dev.yml
   - path: bot/docker-compose.dev.yml
+  - path: frontend/docker-compose.dev.yml

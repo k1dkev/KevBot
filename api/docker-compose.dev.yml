@@ -31,4 +31,4 @@ services:
       - .:/api
       - /api/node_modules/ # use containers node_modules
     ports:
-      - ${KEVBOT_API_PORT}:${KEVBOT_API_PORT}
+      - 127.0.0.1:${KEVBOT_API_PORT}:${KEVBOT_API_PORT}

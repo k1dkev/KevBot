@@ -30,3 +30,6 @@ __pycache__/
 tmp/
 
 /.ignore
+
+# The local stack template contains no credentials.
+!.env.local-stack.example

@@ -4,6 +4,6 @@ services:
     container_name: kevbot_fake_gcs_server
     command: ["-scheme", "http", "-filesystem-root", "/data"]
     ports:
-      - 4443:4443
+      - 127.0.0.1:4443:4443
     volumes:
       - ./data:/data
