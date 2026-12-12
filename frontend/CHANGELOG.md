@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0](https://github.com/k1dkev/KevBot/compare/frontend-v0.3.0...frontend-v0.4.0) (2026-12-12)
+
+
+### Features
+
+* **api:** add structured logging to API and frontend ([#178](https://github.com/k1dkev/KevBot/issues/178)) ([ed5fe1e](https://github.com/k1dkev/KevBot/commit/ed5fe1e513858851483b19aea23a008fb7255933))
+* **api:** share HTTP client across consumers ([#196](https://github.com/k1dkev/KevBot/issues/196)) ([36f6915](https://github.com/k1dkev/KevBot/commit/36f6915ffc97163958bab69805927dc6cd925027))
+* **frontend:** add issue reporting link ([#206](https://github.com/k1dkev/KevBot/issues/206)) ([708eea5](https://github.com/k1dkev/KevBot/commit/708eea50cebdeb31c6cd03c0ef9794a1734680a8))
+* **frontend:** complete library browsing and profile overhaul ([#150](https://github.com/k1dkev/KevBot/issues/150)) ([59b7f79](https://github.com/k1dkev/KevBot/commit/59b7f792c7d926689da148fa96eab86c2e8fd804))
+* **frontend:** preview normalized audio ([#202](https://github.com/k1dkev/KevBot/issues/202)) ([fb178b0](https://github.com/k1dkev/KevBot/commit/fb178b092efe0e6120ad8276c27745f741eac752))
+* unified search ([#135](https://github.com/k1dkev/KevBot/issues/135)) ([94bac59](https://github.com/k1dkev/KevBot/commit/94bac5930e63ae180f309be35689394a7183c93e))
+
+
+### Bug Fixes
+
+* **frontend:** bundle fonts for reliable builds ([#214](https://github.com/k1dkev/KevBot/issues/214)) ([bfd9551](https://github.com/k1dkev/KevBot/commit/bfd955174be242d03f6e44706e2c82ef3235f04d))
+* **frontend:** coordinate session refresh requests ([#217](https://github.com/k1dkev/KevBot/issues/217)) ([2434270](https://github.com/k1dkev/KevBot/commit/243427014a53e0713aad4dce7e29688e88e7a2ca))
+* **frontend:** patch selector parser advisory ([#177](https://github.com/k1dkev/KevBot/issues/177)) ([a94db7c](https://github.com/k1dkev/KevBot/commit/a94db7ccadc8de4f6062bab28ea0fddd221fee4b))
+* **frontend:** validate Discord OAuth state ([#212](https://github.com/k1dkev/KevBot/issues/212)) ([07595df](https://github.com/k1dkev/KevBot/commit/07595df31b1ef486e5cf952912fbd894080727d2))
+* require existing account for Discord login ([#205](https://github.com/k1dkev/KevBot/issues/205)) ([cc5be39](https://github.com/k1dkev/KevBot/commit/cc5be39dbaf85f821ab30128b8ac6407c4439685))
+
 ## [0.3.0](https://github.com/Kunedawg/KevBot/compare/frontend-v0.2.0...frontend-v0.3.0) (2025-12-31)
 
 

@@ -3,6 +3,20 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.14.0](https://github.com/k1dkev/KevBot/compare/db-v2.13.0...db-v2.14.0) (2026-12-12)
+
+
+### Features
+
+* **api:** add fixed authorization roles ([#187](https://github.com/k1dkev/KevBot/issues/187)) ([#198](https://github.com/k1dkev/KevBot/issues/198)) ([46c117c](https://github.com/k1dkev/KevBot/commit/46c117cfa928486e431af93e19d37d63e1218403))
+* **api:** add typed library sources and idempotent playback reports ([#175](https://github.com/k1dkev/KevBot/issues/175)) ([594524f](https://github.com/k1dkev/KevBot/commit/594524f475061416f41c9e84194281e5bb12145a))
+* unified search ([#135](https://github.com/k1dkev/KevBot/issues/135)) ([94bac59](https://github.com/k1dkev/KevBot/commit/94bac5930e63ae180f309be35689394a7183c93e))
+
+
+### Bug Fixes
+
+* **api:** improve unified search relevance ranking ([#152](https://github.com/k1dkev/KevBot/issues/152)) ([0e7b6bd](https://github.com/k1dkev/KevBot/commit/0e7b6bd4ed7ff064fc750b39bf52f3c9e3838465))
+
 ## [2.13.0](https://github.com/Kunedawg/KevBot/compare/db-v2.12.0...db-v2.13.0) (2025-12-31)
 
 
