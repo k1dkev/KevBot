@@ -8,7 +8,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_TCP_PORT: ${MYSQL_TCP_PORT}
     ports:
-      - ${MYSQL_TCP_PORT}:${MYSQL_TCP_PORT}
+      - 127.0.0.1:${MYSQL_TCP_PORT}:${MYSQL_TCP_PORT}
     volumes:
       - kevbot_mysql_db_data:/var/lib/mysql
 

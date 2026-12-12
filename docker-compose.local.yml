@@ -1,0 +1,20 @@
+services:
+  migration:
+    profiles: [tools]
+    build:
+      context: ./tools/db/migration_manager
+    environment:
+      DB_CONNECTION_STRING: ${DB_CONNECTION_STRING}
+    volumes:
+      - ./db/migration:/app/migration:ro
+  local-login:
+    image: python:3.12-alpine
+    environment:
+      DEV_AUTH_SECRET: ${DEV_AUTH_SECRET}
+      KEVBOT_API_PORT: ${KEVBOT_API_PORT}
+      NEXT_PUBLIC_FRONTEND_URL: ${NEXT_PUBLIC_FRONTEND_URL}
+    volumes:
+      - ./tools/dev/local_login.py:/app/local_login.py:ro
+    entrypoint: ["python", "/app/local_login.py"]
+    ports:
+      - "127.0.0.1:4302:4302"
