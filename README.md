@@ -21,6 +21,42 @@ acceptance is separate from API/bot implementation and release verification.
 
 ## Local development
 
+### Local stack with `just`
+
+Install Docker with Compose v2, Python 3, and [`just`](https://just.systems/man/en/installation.html).
+From the repository root, create a disposable local configuration and start the stack:
+
+```sh
+cp .env.local-stack.example .env.local-stack
+just up
+```
+
+`just up` starts local MySQL and fake GCS, applies the schema migrations, and
+starts the API and frontend. It is safe to run again: the migration manager
+checks the current version, and Compose reuses existing containers and data.
+The first build and database initialization can take a few minutes. The bot
+is optional and is not started by this command.
+
+Once the services are ready, open <http://localhost:4302> to create a disposable
+local test session and go to the frontend. This local-only helper requires the
+development routes enabled in the example configuration; it is not Discord
+OAuth and must never be exposed as a production login. Uploaded test data is
+stored only in the local stack.
+
+```sh
+just status
+just logs                         # Ctrl-C stops following, not the stack
+just logs .env.local-stack api    # one service
+just down                         # retains MySQL volume and fake GCS files
+```
+
+Pass a different env file as the first argument, for example `just up
+/path/to/local.env` and `just down /path/to/local.env`. The file configures the
+same local project; it does not create a separate isolated stack. The commands
+reject hosted database and storage endpoints, remote Docker contexts, and
+conflicting fixed container names. Environment values are passed to Compose,
+not sourced as shell scripts. `just --list` shows the command menu.
+
 Commands here match `main` at `41a221b` (2026-10-15). Use Docker with Compose
 `include` support for the service stack. For host development, the API declares
 Node `>=20.17.0 <21` (its image uses 20.17.0); frontend/formatting CI uses Node 22.
@@ -40,8 +76,8 @@ docker compose --env-file dev.env -f docker-compose.dev.yml config --services
 docker compose --env-file dev.env -f docker-compose.dev.yml up --build
 ```
 
-This starts MySQL, fake GCS, API and tools. It does **not** start frontend/bot or
-apply migrations. An empty database needs an explicit migration before the API
+This starts MySQL, fake GCS, API, tools, and frontend. It does **not** start the
+optional bot or apply migrations. An empty database needs an explicit migration before the API
 can satisfy its schema-version check. Use the
 [migration-manager instructions](tools/db/migration_manager/README.md) with an
 explicitly selected disposable/local database; sensitive fixture copying is not
