@@ -2,6 +2,33 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0](https://github.com/k1dkev/KevBot/compare/api-v2.2.0...api-v2.3.0) (2026-12-12)
+
+
+### Features
+
+* **api:** add fixed authorization roles ([#187](https://github.com/k1dkev/KevBot/issues/187)) ([#198](https://github.com/k1dkev/KevBot/issues/198)) ([46c117c](https://github.com/k1dkev/KevBot/commit/46c117cfa928486e431af93e19d37d63e1218403))
+* **api:** add standalone audio normalization endpoint ([#173](https://github.com/k1dkev/KevBot/issues/173)) ([2c59d7c](https://github.com/k1dkev/KevBot/commit/2c59d7ca66f43c4c4de01dfb4d997ffcb189f49f))
+* **api:** add structured logging to API and frontend ([#178](https://github.com/k1dkev/KevBot/issues/178)) ([ed5fe1e](https://github.com/k1dkev/KevBot/commit/ed5fe1e513858851483b19aea23a008fb7255933))
+* **api:** add typed library sources and idempotent playback reports ([#175](https://github.com/k1dkev/KevBot/issues/175)) ([594524f](https://github.com/k1dkev/KevBot/commit/594524f475061416f41c9e84194281e5bb12145a))
+* **api:** audit playlist mutations ([#219](https://github.com/k1dkev/KevBot/issues/219)) ([783bbe0](https://github.com/k1dkev/KevBot/commit/783bbe0a90477be36ecdcb6d2909d62577c4f03b))
+* **api:** audit track mutations ([#220](https://github.com/k1dkev/KevBot/issues/220)) ([5164b02](https://github.com/k1dkev/KevBot/commit/5164b020b0569df223d0da90d73686c95479b5b8))
+* **api:** make greeting duration configurable ([#209](https://github.com/k1dkev/KevBot/issues/209)) ([77e2ba2](https://github.com/k1dkev/KevBot/commit/77e2ba26ced63cb9c6be33eea6458c5d0b90bf74))
+* **api:** resolve bot actors and enforce shared library permissions ([#172](https://github.com/k1dkev/KevBot/issues/172)) ([902f594](https://github.com/k1dkev/KevBot/commit/902f594dfb150fbdfa4e31daa6c569fa08380a34))
+* **bot:** implement playlist management commands ([#183](https://github.com/k1dkev/KevBot/issues/183)) ([6a3e827](https://github.com/k1dkev/KevBot/commit/6a3e82779fee70ba117d6d2a70fbe324eb45426f))
+* unified search ([#135](https://github.com/k1dkev/KevBot/issues/135)) ([94bac59](https://github.com/k1dkev/KevBot/commit/94bac5930e63ae180f309be35689394a7183c93e))
+
+
+### Bug Fixes
+
+* **api:** build a self-contained production image ([#155](https://github.com/k1dkev/KevBot/issues/155)) ([bbad754](https://github.com/k1dkev/KevBot/commit/bbad754d99afbdece381ad84307dfe17509c0f83))
+* **api:** handle audio byte ranges correctly ([#211](https://github.com/k1dkev/KevBot/issues/211)) ([68497dc](https://github.com/k1dkev/KevBot/commit/68497dc6f04246d244491d2f37c3327e4f84d0f3))
+* **api:** improve unified search relevance ranking ([#152](https://github.com/k1dkev/KevBot/issues/152)) ([0e7b6bd](https://github.com/k1dkev/KevBot/commit/0e7b6bd4ed7ff064fc750b39bf52f3c9e3838465))
+* **api:** label newer routes in request logs ([#200](https://github.com/k1dkev/KevBot/issues/200)) ([529ceb2](https://github.com/k1dkev/KevBot/commit/529ceb23342e27893ff200fb4e6281b81ddd2891))
+* **api:** parse boolean query values explicitly ([#216](https://github.com/k1dkev/KevBot/issues/216)) ([8b9e229](https://github.com/k1dkev/KevBot/commit/8b9e2294113866a70d5608d1a61274bd8bcccab8))
+* **api:** pass through frontend origin configuration ([#210](https://github.com/k1dkev/KevBot/issues/210)) ([0b612f1](https://github.com/k1dkev/KevBot/commit/0b612f11841c01405de1e8b74e7bacec85248bc8))
+* require existing account for Discord login ([#205](https://github.com/k1dkev/KevBot/issues/205)) ([cc5be39](https://github.com/k1dkev/KevBot/commit/cc5be39dbaf85f821ab30128b8ac6407c4439685))
+
 ## [2.2.0](https://github.com/Kunedawg/KevBot/compare/api-v2.1.0...api-v2.2.0) (2025-12-31)
 
 

@@ -14,6 +14,57 @@ For component-specific technical changes, see:
 
 ---
 
+## [2.0.0-beta.4](https://github.com/k1dkev/KevBot/compare/v2.0.0-beta.3...v2.0.0-beta.4) (2026-12-12)
+
+
+### Features
+
+* **api:** add fixed authorization roles ([#187](https://github.com/k1dkev/KevBot/issues/187)) ([#198](https://github.com/k1dkev/KevBot/issues/198)) ([46c117c](https://github.com/k1dkev/KevBot/commit/46c117cfa928486e431af93e19d37d63e1218403))
+* **api:** add standalone audio normalization endpoint ([#173](https://github.com/k1dkev/KevBot/issues/173)) ([2c59d7c](https://github.com/k1dkev/KevBot/commit/2c59d7ca66f43c4c4de01dfb4d997ffcb189f49f))
+* **api:** add structured logging to API and frontend ([#178](https://github.com/k1dkev/KevBot/issues/178)) ([ed5fe1e](https://github.com/k1dkev/KevBot/commit/ed5fe1e513858851483b19aea23a008fb7255933))
+* **api:** add typed library sources and idempotent playback reports ([#175](https://github.com/k1dkev/KevBot/issues/175)) ([594524f](https://github.com/k1dkev/KevBot/commit/594524f475061416f41c9e84194281e5bb12145a))
+* **api:** audit playlist mutations ([#219](https://github.com/k1dkev/KevBot/issues/219)) ([783bbe0](https://github.com/k1dkev/KevBot/commit/783bbe0a90477be36ecdcb6d2909d62577c4f03b))
+* **api:** audit track mutations ([#220](https://github.com/k1dkev/KevBot/issues/220)) ([5164b02](https://github.com/k1dkev/KevBot/commit/5164b020b0569df223d0da90d73686c95479b5b8))
+* **api:** make greeting duration configurable ([#209](https://github.com/k1dkev/KevBot/issues/209)) ([77e2ba2](https://github.com/k1dkev/KevBot/commit/77e2ba26ced63cb9c6be33eea6458c5d0b90bf74))
+* **api:** resolve bot actors and enforce shared library permissions ([#172](https://github.com/k1dkev/KevBot/issues/172)) ([902f594](https://github.com/k1dkev/KevBot/commit/902f594dfb150fbdfa4e31daa6c569fa08380a34))
+* **api:** share HTTP client across consumers ([#196](https://github.com/k1dkev/KevBot/issues/196)) ([36f6915](https://github.com/k1dkev/KevBot/commit/36f6915ffc97163958bab69805927dc6cd925027))
+* **bot:** add automatic playlist voice events ([#189](https://github.com/k1dkev/KevBot/issues/189)) ([83d032e](https://github.com/k1dkev/KevBot/commit/83d032e9e7ad3e02b8595ebe08f26d1a021ca14c))
+* **bot:** add greeting farewell and library command syntax ([#184](https://github.com/k1dkev/KevBot/issues/184)) ([29186d2](https://github.com/k1dkev/KevBot/commit/29186d232f40513eba3b090eb4797f6ca5d2002d))
+* **bot:** add private slash commands and search ([#195](https://github.com/k1dkev/KevBot/issues/195)) ([11d0798](https://github.com/k1dkev/KevBot/commit/11d07985a966cb13815469b405f176ac4480bc9d))
+* **bot:** add track management commands ([#204](https://github.com/k1dkev/KevBot/issues/204)) ([cd4d7b2](https://github.com/k1dkev/KevBot/commit/cd4d7b28acb7bea49c2b0c285d0800fc3e4d6afe))
+* **bot:** add verified command registration workflow ([#208](https://github.com/k1dkev/KevBot/issues/208)) ([1a384bf](https://github.com/k1dkev/KevBot/commit/1a384bfeec89835c242e1a9e61650cfa10c5dc17))
+* **bot:** allow disabling automatic voice events ([#222](https://github.com/k1dkev/KevBot/issues/222)) ([7a9918e](https://github.com/k1dkev/KevBot/commit/7a9918eb3676f3a1dcb462d350e0c1eea7d4a4b4))
+* **bot:** explain retired command syntax ([#207](https://github.com/k1dkev/KevBot/issues/207)) ([2030cc0](https://github.com/k1dkev/KevBot/commit/2030cc0d98c6829dfb70f96e3885f8961a6a32ab))
+* **bot:** guide users off legacy selectors ([#218](https://github.com/k1dkev/KevBot/issues/218)) ([d294af8](https://github.com/k1dkev/KevBot/commit/d294af8b5862ffb831079f4dd6f1fc7a9afd9a85))
+* **bot:** implement playlist management commands ([#183](https://github.com/k1dkev/KevBot/issues/183)) ([6a3e827](https://github.com/k1dkev/KevBot/commit/6a3e82779fee70ba117d6d2a70fbe324eb45426f))
+* **bot:** implement typed voice playback lifecycle ([#186](https://github.com/k1dkev/KevBot/issues/186)) ([3503742](https://github.com/k1dkev/KevBot/commit/350374209dd2e9b8be23fea502b2a5bc0ea1441d))
+* **bot:** paginate library list results ([#203](https://github.com/k1dkev/KevBot/issues/203)) ([868d368](https://github.com/k1dkev/KevBot/commit/868d36866e1804492292001ccce6e62ccd45eba7))
+* **bot:** scaffold v2 command and API foundation ([#179](https://github.com/k1dkev/KevBot/issues/179)) ([35acbca](https://github.com/k1dkev/KevBot/commit/35acbca3f9f3f75265a23cb796a7ea48dc347749))
+* **bot:** upload tracks with optional names ([#188](https://github.com/k1dkev/KevBot/issues/188)) ([7df61bf](https://github.com/k1dkev/KevBot/commit/7df61bfeb0af4890214bb9ed999fd40f3c63cc6e))
+* **bot:** use flags for command options ([#215](https://github.com/k1dkev/KevBot/issues/215)) ([aba2aa2](https://github.com/k1dkev/KevBot/commit/aba2aa252ca5be161a51189603c40b807fe62321))
+* **frontend:** add issue reporting link ([#206](https://github.com/k1dkev/KevBot/issues/206)) ([708eea5](https://github.com/k1dkev/KevBot/commit/708eea50cebdeb31c6cd03c0ef9794a1734680a8))
+* **frontend:** complete library browsing and profile overhaul ([#150](https://github.com/k1dkev/KevBot/issues/150)) ([59b7f79](https://github.com/k1dkev/KevBot/commit/59b7f792c7d926689da148fa96eab86c2e8fd804))
+* **frontend:** preview normalized audio ([#202](https://github.com/k1dkev/KevBot/issues/202)) ([fb178b0](https://github.com/k1dkev/KevBot/commit/fb178b092efe0e6120ad8276c27745f741eac752))
+* **tools:** add safe migration logging and run diagnostics ([#171](https://github.com/k1dkev/KevBot/issues/171)) ([f8571ea](https://github.com/k1dkev/KevBot/commit/f8571eac743bd0f72cc29857ca6d694b117aaf90))
+* unified search ([#135](https://github.com/k1dkev/KevBot/issues/135)) ([94bac59](https://github.com/k1dkev/KevBot/commit/94bac5930e63ae180f309be35689394a7183c93e))
+
+
+### Bug Fixes
+
+* **api:** build a self-contained production image ([#155](https://github.com/k1dkev/KevBot/issues/155)) ([bbad754](https://github.com/k1dkev/KevBot/commit/bbad754d99afbdece381ad84307dfe17509c0f83))
+* **api:** handle audio byte ranges correctly ([#211](https://github.com/k1dkev/KevBot/issues/211)) ([68497dc](https://github.com/k1dkev/KevBot/commit/68497dc6f04246d244491d2f37c3327e4f84d0f3))
+* **api:** improve unified search relevance ranking ([#152](https://github.com/k1dkev/KevBot/issues/152)) ([0e7b6bd](https://github.com/k1dkev/KevBot/commit/0e7b6bd4ed7ff064fc750b39bf52f3c9e3838465))
+* **api:** label newer routes in request logs ([#200](https://github.com/k1dkev/KevBot/issues/200)) ([529ceb2](https://github.com/k1dkev/KevBot/commit/529ceb23342e27893ff200fb4e6281b81ddd2891))
+* **api:** parse boolean query values explicitly ([#216](https://github.com/k1dkev/KevBot/issues/216)) ([8b9e229](https://github.com/k1dkev/KevBot/commit/8b9e2294113866a70d5608d1a61274bd8bcccab8))
+* **api:** pass through frontend origin configuration ([#210](https://github.com/k1dkev/KevBot/issues/210)) ([0b612f1](https://github.com/k1dkev/KevBot/commit/0b612f11841c01405de1e8b74e7bacec85248bc8))
+* **bot:** update vulnerable runtime dependencies ([#199](https://github.com/k1dkev/KevBot/issues/199)) ([00cc0ea](https://github.com/k1dkev/KevBot/commit/00cc0ea768b55d1fcbc2860edf9a4a32f2217447))
+* **frontend:** bundle fonts for reliable builds ([#214](https://github.com/k1dkev/KevBot/issues/214)) ([bfd9551](https://github.com/k1dkev/KevBot/commit/bfd955174be242d03f6e44706e2c82ef3235f04d))
+* **frontend:** coordinate session refresh requests ([#217](https://github.com/k1dkev/KevBot/issues/217)) ([2434270](https://github.com/k1dkev/KevBot/commit/243427014a53e0713aad4dce7e29688e88e7a2ca))
+* **frontend:** patch selector parser advisory ([#177](https://github.com/k1dkev/KevBot/issues/177)) ([a94db7c](https://github.com/k1dkev/KevBot/commit/a94db7ccadc8de4f6062bab28ea0fddd221fee4b))
+* **frontend:** validate Discord OAuth state ([#212](https://github.com/k1dkev/KevBot/issues/212)) ([07595df](https://github.com/k1dkev/KevBot/commit/07595df31b1ef486e5cf952912fbd894080727d2))
+* require existing account for Discord login ([#205](https://github.com/k1dkev/KevBot/issues/205)) ([cc5be39](https://github.com/k1dkev/KevBot/commit/cc5be39dbaf85f821ab30128b8ac6407c4439685))
+* **tools:** repair migration execution and failure reporting ([#156](https://github.com/k1dkev/KevBot/issues/156)) ([b35abcf](https://github.com/k1dkev/KevBot/commit/b35abcfc083833ea8cd63c56efeaa72aa89e2932))
+
 ## [2.0.0-beta.3](https://github.com/Kunedawg/KevBot/compare/v2.0.0-beta.2...v2.0.0-beta.3) (2025-12-31)
 
 
