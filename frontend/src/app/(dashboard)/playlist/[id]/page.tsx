@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getConfig } from "@/lib/config";
+import { getServerApiUrl } from "@/lib/server-api-url";
 import { ApiPlaylist } from "@/lib/types";
 import { ApiClientError, createApiClient } from "@kevbot/api-client";
 import PlaylistPageClient from "./playlist-page-client";
@@ -9,8 +9,7 @@ interface PlaylistPageProps {
 }
 
 async function fetchPlaylist(id: string): Promise<ApiPlaylist> {
-  const config = getConfig();
-  const api = createApiClient({ baseUrl: config.apiUrl });
+  const api = createApiClient({ baseUrl: getServerApiUrl() });
   try {
     return await api.request<ApiPlaylist>(`/v1/playlists/${encodeURIComponent(id)}`, { cache: "no-store" });
   } catch (error) {

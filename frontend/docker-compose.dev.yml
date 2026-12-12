@@ -6,6 +6,7 @@ services:
       additional_contexts:
         api_client: ../packages/api-client
     environment:
+      INTERNAL_API_URL: http://api:${KEVBOT_API_PORT}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
       NEXT_PUBLIC_FRONTEND_URL: ${NEXT_PUBLIC_FRONTEND_URL}
       NEXT_PUBLIC_DISCORD_OAUTH2_CLIENT_ID: ${NEXT_PUBLIC_DISCORD_OAUTH2_CLIENT_ID}

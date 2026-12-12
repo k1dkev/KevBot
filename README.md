@@ -40,7 +40,8 @@ is optional and is not started by this command.
 Once the services are ready, open <http://localhost:4302> to create a disposable
 local test session and go to the frontend. This local-only helper requires the
 development routes enabled in the example configuration; it is not Discord
-OAuth and must never be exposed as a production login. Uploaded test data is
+OAuth and must never be exposed as a production login. The frontend container
+uses an internal API URL; browsers use `NEXT_PUBLIC_API_URL`. Uploaded test data is
 stored only in the local stack.
 
 ```sh
