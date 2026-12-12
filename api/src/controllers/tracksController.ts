@@ -88,6 +88,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
     const { name } = tracksSchemas.patchTrackBodySchema.parse(req.body);
     const user = getAuthenticatedUser(req);
     const updatedTrack = await tracksService.patchTrack(id, name, user.id);
+    getLogger().info({ actor_user_id: user.id, actor_type: user.role, track_id: id }, "audit.track.rename");
     res.status(StatusCodes.OK).json(updatedTrack);
   };
 
@@ -106,6 +107,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
       normalizedPath = `${parsedPath.dir}/${parsedPath.name}-normalized${parsedPath.ext}`;
       const duration = await normalizeAudioUpload(config, file, normalizedPath);
       const track = await tracksService.postTrack(file.path, normalizedPath, name, duration, user.id);
+      getLogger().info({ actor_user_id: user.id, actor_type: user.role, track_id: track.id }, "audit.track.upload");
       res.status(StatusCodes.CREATED).json(track);
     } finally {
       await Promise.all(
@@ -124,6 +126,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
     const { id } = i32IdSchema.parse(req.params);
     const user = getAuthenticatedUser(req);
     const updatedTrack = await tracksService.deleteTrack(id, user.id);
+    getLogger().info({ actor_user_id: user.id, actor_type: user.role, track_id: id }, "audit.track.delete");
     res.status(StatusCodes.OK).json(updatedTrack);
   };
 
@@ -132,6 +135,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
     const { name } = tracksSchemas.restoreTrackBodySchema.parse(req.body);
     const user = getAuthenticatedUser(req);
     const updatedTrack = await tracksService.restoreTrack(id, user.id, name);
+    getLogger().info({ actor_user_id: user.id, actor_type: user.role, track_id: id }, "audit.track.restore");
     res.status(StatusCodes.OK).json(updatedTrack);
   };
 
