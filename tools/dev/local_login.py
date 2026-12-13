@@ -1,6 +1,6 @@
 """Create a disposable local session for manually inspecting the dev frontend."""
 
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -46,4 +46,5 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(503, "Local API not ready; try again shortly")
 
 
-HTTPServer(("0.0.0.0", 4302), Handler).serve_forever()
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 4302), Handler).serve_forever()
