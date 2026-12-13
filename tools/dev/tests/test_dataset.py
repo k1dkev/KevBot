@@ -1,0 +1,131 @@
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+spec = importlib.util.spec_from_file_location(
+    "dataset", Path(__file__).parents[1] / "dataset.py"
+)
+dataset = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(dataset)
+
+ID = "12345678-1234-4234-8234-123456789abc"
+ITEM = {
+    "id": ID,
+    "name": "friends",
+    "volumes": {"database": "db-volume", "audio": "audio-volume"},
+}
+
+
+class DatasetTests(unittest.TestCase):
+    def test_inventory_uses_paired_volume_labels_and_ignores_invalid_ids(self):
+        def volume(role, ident=ID):
+            return {
+                "Name": f"volume-{role}",
+                "Labels": {
+                    "io.kevbot.id": ident,
+                    "io.kevbot.name": "friends",
+                    "io.kevbot.role": role,
+                },
+            }
+
+        with patch.object(
+            dataset,
+            "volumes",
+            return_value=[
+                volume("database"),
+                volume("audio"),
+                volume("database", "../bad"),
+            ],
+        ):
+            found = dataset.inventory()
+        self.assertEqual(len(found), 1)
+        self.assertEqual(
+            found[0]["volumes"],
+            {"database": "volume-database", "audio": "volume-audio"},
+        )
+
+    def test_selection_rejects_different_docker_engine(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "selection.json"
+            path.write_text(
+                '{"id":"12345678-1234-4234-8234-123456789abc","engine_id":"engine-one"}'
+            )
+            with (
+                patch.object(dataset, "selection_path", return_value=path),
+                patch.object(dataset, "find_dataset") as find,
+            ):
+                with (
+                    contextlib.redirect_stderr(io.StringIO()),
+                    self.assertRaises(SystemExit),
+                ):
+                    dataset.read_selection("engine-two")
+                find.assert_not_called()
+
+    def test_version_mismatch_stops_services_without_migrating(self):
+        with (
+            patch.object(
+                dataset,
+                "runtime_environment",
+                return_value=(
+                    {
+                        "DATASET_FRONTEND_PORT": "3600",
+                        "DATASET_API_PORT": "3601",
+                        "DATASET_LOGIN_PORT": "4602",
+                    },
+                    None,
+                ),
+            ),
+            patch.object(dataset, "verify_owner"),
+            patch.object(dataset, "ensure_volumes_available"),
+            patch.object(dataset, "running_runtime", return_value=[]),
+            patch.object(dataset.socket, "socket") as probe,
+            patch.object(dataset, "wait_mysql"),
+            patch.object(dataset, "schema_version", return_value="2.15.0"),
+            patch.object(dataset, "expected_schema", return_value="2.16.0"),
+            patch.object(dataset, "compose") as compose,
+        ):
+            probe.return_value.__enter__.return_value.bind.return_value = None
+            with (
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                dataset.up(ITEM, "dummy")
+            operations = [call.args[2] for call in compose.call_args_list]
+            self.assertEqual(
+                operations, [["up", "-d", "db", "storage"], ["stop", "db", "storage"]]
+            )
+
+    def test_delete_refuses_attached_volumes(self):
+        with (
+            patch.object(dataset, "output", return_value="container-id"),
+            patch.object(dataset, "run") as run,
+        ):
+            with (
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                dataset.delete(ITEM, True)
+            run.assert_not_called()
+
+    def test_create_duplicate_name_never_creates_volumes(self):
+        with (
+            patch.object(dataset, "ensure_stopped"),
+            patch.object(dataset, "inventory", return_value=[ITEM]),
+            patch.object(dataset, "run") as run,
+        ):
+            with (
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                dataset.create("friends", None, None, "engine")
+            run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
