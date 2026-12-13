@@ -21,3 +21,16 @@ status env_file=".env.local-stack":
 [positional-arguments]
 logs env_file=".env.local-stack" service="":
     @python3 tools/dev/stack.py logs "$1" "$2"
+
+# Initialize or start the separate v1-seeded local stack.
+[positional-arguments]
+seed-up sql_file audio_zip:
+    @python3 tools/dev/v1_seed.py up "$1" "$2"
+
+# Stop the v1-seeded stack while preserving its volumes.
+seed-down:
+    @python3 tools/dev/v1_seed.py down
+
+# Show the v1-seeded stack status.
+seed-status:
+    @python3 tools/dev/v1_seed.py status

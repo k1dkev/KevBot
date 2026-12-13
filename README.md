@@ -107,6 +107,47 @@ To stop this Compose project while retaining database volumes:
 docker compose --env-file dev.env -f docker-compose.dev.yml down
 ```
 
+### Local v1-data rehearsal
+
+To start a separate local stack using a v1 SQL data seed and a ZIP of the
+matching name-based MP3s, run:
+
+```sh
+just seed-up /absolute/path/to/v1-data.sql /absolute/path/to/audio.zip
+```
+
+The two inputs should be from the same snapshot. The SQL is applied after the
+1.2.0 baseline, before the current migrations. The ZIP may contain a folder
+of MP3 files; names must match the v1 database track names exactly. The setup
+checks for missing, extra, and duplicate files, then copies them as
+`<track-id>.mp3` into a separate fake GCS bucket. It does not modify the inputs
+or fabricate original-audio copies.
+
+The command stores its private working copy, generated local credentials, and
+a manifest of input SHA-256 hashes and track count under `tmp/v1-seed/` (ignored
+by Git). It uses separate `kevbot-v1-seed` Compose resources and named MySQL
+and fake GCS volumes, so it does not replace the normal local stack or any
+existing MySQL volume. Fake GCS uses `/storage` as its backend in a named
+volume; it does not import that backend as seed data on restart.
+
+Open <http://localhost:4402> for the disposable local login after the services
+start. The seeded frontend and API use ports 3400 and 3401; storage uses 5443.
+These commands leave volumes intact:
+
+```sh
+just seed-status
+just seed-down
+just seed-up /absolute/path/to/v1-data.sql /absolute/path/to/audio.zip
+```
+
+Starting again with the same input hashes reuses the seeded data and applies
+new forward migrations. Different inputs or an interrupted first setup are
+refused to prevent an accidental overwrite. Inspect the retained state before
+recovering; there is no automatic destructive reset. The resulting dataset
+contains production-derived data and stays on this machine; do not commit or
+publish it. Cloud-hosted seed bundles and credential management are separate
+follow-up work.
+
 ## Verification
 
 Install the pinned repository formatters using
