@@ -114,7 +114,7 @@ export default function UploadPage() {
       <p>Choose an MP3 to hear its normalized preview before adding it to the library.</p>
       <form onSubmit={upload} className="space-y-5">
         <label
-          className={`block cursor-pointer rounded border border-dashed p-6 ${dragging ? "border-primary bg-muted" : ""} ${busy === "upload" ? "opacity-50" : ""}`}
+          className={`block cursor-pointer rounded border border-dashed p-6 focus-within:ring-2 focus-within:ring-primary ${dragging ? "border-primary bg-muted" : ""} ${busy === "upload" ? "opacity-50" : ""}`}
           onDragOver={(event) => {
             event.preventDefault();
             if (!uploading.current) setDragging(true);
@@ -128,7 +128,7 @@ export default function UploadPage() {
         >
           <span className="block font-medium">Drag and drop an MP3 here, or choose a file</span>
           <input
-            className="mt-3 block"
+            className="sr-only"
             type="file"
             accept=".mp3,audio/mpeg"
             aria-label="MP3 file"
