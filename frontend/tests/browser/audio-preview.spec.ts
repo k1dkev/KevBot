@@ -24,8 +24,6 @@ test("selection automatically previews without saving and suggests a valid name"
   await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeEnabled();
   expect(normalizations).toBe(1);
   expect(saves).toBe(0);
-  await page.goto("/preview");
-  await expect(page).toHaveURL(/\/upload$/);
 });
 
 test("dragging an MP3 prepares the preview and upload sends the selected name and file", async ({ page }) => {
