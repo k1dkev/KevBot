@@ -55,6 +55,10 @@ class LocalLoginTests(unittest.TestCase):
                             f"http://127.0.0.1:{server.server_port}/", timeout=2
                         )
                     self.assertEqual(response.exception.code, 303)
+                    self.assertEqual(
+                        response.exception.headers["Location"],
+                        "http://localhost:3000/upload",
+                    )
                     response.exception.close()
             finally:
                 with contextlib.suppress(Exception):

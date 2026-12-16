@@ -39,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("No session cookie")
             self.send_response(303)
             self.send_header("Set-Cookie", cookie)
-            self.send_header("Location", FRONTEND_URL + "/preview")
+            self.send_header("Location", FRONTEND_URL + "/upload")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
         except (HTTPError, URLError, TimeoutError, ValueError):
