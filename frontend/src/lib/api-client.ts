@@ -262,6 +262,12 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
       },
     },
     tracks: {
+      upload: (file: File, name: string) => {
+        const body = new FormData();
+        body.append("file", file);
+        body.append("name", name);
+        return doFetch<ApiTrack>("/v1/tracks", { method: "POST", body });
+      },
       fetch: trackQuery,
       get: (id: number | string) => doFetch<ApiTrack>(`/v1/tracks/${encodeURIComponent(String(id))}`),
       streamUrl: (id: number | string) => `${baseUrl}/v1/tracks/${encodeURIComponent(String(id))}/stream`,
