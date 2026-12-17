@@ -43,6 +43,7 @@ interface MusicPlayerProviderProps {
 
 export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingPlayRef = useRef<{ trackId: number; eventId: string; reported: boolean } | null>(null);
   const [state, setState] = useState<MusicPlayerState>({
     currentTrack: null,
     isPlaying: false,
@@ -78,6 +79,15 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
       setState((prev) => ({ ...prev, isPlaying: true }));
     };
 
+    const handlePlaying = () => {
+      const play = pendingPlayRef.current;
+      if (!play || play.reported) return;
+      play.reported = true;
+      void api.plays
+        .report(play.trackId, play.eventId)
+        .catch((err) => log.warn({ err, trackId: play.trackId }, "playback.report.failed"));
+    };
+
     const handlePause = () => {
       setState((prev) => ({ ...prev, isPlaying: false }));
     };
@@ -97,6 +107,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     audio.addEventListener("loadstart", handleLoadStart);
     audio.addEventListener("canplay", handleCanPlay);
     audio.addEventListener("play", handlePlay);
+    audio.addEventListener("playing", handlePlaying);
     audio.addEventListener("pause", handlePause);
     audio.addEventListener("ended", handleEnded);
     audio.addEventListener("error", handleError);
@@ -107,6 +118,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
       audio.removeEventListener("loadstart", handleLoadStart);
       audio.removeEventListener("canplay", handleCanPlay);
       audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("playing", handlePlaying);
       audio.removeEventListener("pause", handlePause);
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
@@ -122,6 +134,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
 
   const playTrack = (track: ApiTrack) => {
     if (audioRef.current) {
+      pendingPlayRef.current = { trackId: track.id, eventId: crypto.randomUUID(), reported: false };
       // Use stream endpoint for better performance
       audioRef.current.src = api.tracks.streamUrl(track.id);
       setState((prev) => ({
@@ -142,6 +155,9 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
 
   const resumeTrack = () => {
     if (audioRef.current) {
+      if (audioRef.current.ended && state.currentTrack) {
+        pendingPlayRef.current = { trackId: state.currentTrack.id, eventId: crypto.randomUUID(), reported: false };
+      }
       audioRef.current.play().catch((err) => log.warn({ err }, "playback.resume.failed"));
     }
   };
