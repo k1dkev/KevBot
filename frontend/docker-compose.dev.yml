@@ -1,0 +1,20 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      additional_contexts:
+        api_client: ../packages/api-client
+    environment:
+      INTERNAL_API_URL: http://api:${KEVBOT_API_PORT}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NEXT_PUBLIC_FRONTEND_URL: ${NEXT_PUBLIC_FRONTEND_URL}
+      NEXT_PUBLIC_DISCORD_OAUTH2_CLIENT_ID: ${NEXT_PUBLIC_DISCORD_OAUTH2_CLIENT_ID}
+      NEXT_PUBLIC_DISCORD_OAUTH2_AUTH_URL: ${NEXT_PUBLIC_DISCORD_OAUTH2_AUTH_URL:-https://discord.com/api/oauth2/authorize}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - .:/workspace/frontend
+      - ../packages/api-client:/workspace/packages/api-client:ro
+      - /workspace/frontend/node_modules
+      - /workspace/frontend/.next

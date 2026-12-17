@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getConfig } from "@/lib/config";
+import { getServerApiUrl } from "@/lib/server-api-url";
 import { ApiUser } from "@/lib/types";
 import { ApiClientError, createApiClient } from "@kevbot/api-client";
 import UserSearchClient from "./search-client";
@@ -9,8 +9,7 @@ interface UserSearchPageProps {
 }
 
 async function fetchUser(id: string): Promise<ApiUser> {
-  const config = getConfig();
-  const api = createApiClient({ baseUrl: config.apiUrl });
+  const api = createApiClient({ baseUrl: getServerApiUrl() });
   try {
     return await api.request<ApiUser>(`/v1/users/${encodeURIComponent(id)}`, { cache: "no-store" });
   } catch (error) {
