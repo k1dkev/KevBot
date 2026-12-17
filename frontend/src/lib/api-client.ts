@@ -254,6 +254,14 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     baseUrl,
     authEvents,
     auth: { exchangeDiscordCode, logout, fetchMe },
+    plays: {
+      report: (trackId: number, eventId: string) =>
+        doFetch<unknown>("/v1/plays/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ event_id: eventId, track_id: trackId, play_type: "play", playback_started: true }),
+        }),
+    },
     audio: {
       normalize: (file: File, signal?: AbortSignal) => {
         const body = new FormData();
