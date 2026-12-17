@@ -67,6 +67,29 @@ class DatasetTests(unittest.TestCase):
                     dataset.read_selection("engine-two")
                 find.assert_not_called()
 
+    def test_runtime_environment_reads_ports_from_compose_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env_file = Path(directory) / "local.env"
+            env_file.write_text("KEVBOT_FRONTEND_PORT=3600\nKEVBOT_API_PORT=3601\n")
+            credentials = {
+                "db_password": "db",
+                "jwt_secret": "jwt",
+                "bot_key": "bot",
+                "dev_secret": "dev",
+            }
+            with (
+                patch.object(dataset, "require_complete", return_value=credentials),
+                patch.object(dataset, "compose") as compose,
+            ):
+                compose.return_value.stdout = (
+                    "KEVBOT_FRONTEND_PORT=3600\nKEVBOT_API_PORT=3601\n"
+                )
+                env, selected_file = dataset.runtime_environment(ITEM, env_file)
+            self.assertEqual(env["DATASET_FRONTEND_PORT"], "3600")
+            self.assertEqual(env["DATASET_API_PORT"], "3601")
+            self.assertEqual(selected_file, env_file)
+            self.assertEqual(compose.call_args.args[2], ["config", "--environment"])
+
     def test_version_mismatch_stops_services_without_migrating(self):
         with (
             patch.object(
