@@ -195,7 +195,7 @@ def ensure_stopped():
 
 
 def env_for(
-    item, credentials, migrations, frontend_port=None, api_port=None, login_port=None
+    item, credentials, migrations, frontend_port=None, api_port=None
 ):
     return {
         **os.environ,
@@ -210,7 +210,6 @@ def env_for(
         "DATASET_FRONTEND_PORT": frontend_port
         or os.environ.get("KEVBOT_FRONTEND_PORT", "3000"),
         "DATASET_API_PORT": api_port or os.environ.get("KEVBOT_API_PORT", "3001"),
-        "DATASET_LOGIN_PORT": login_port or os.environ.get("KEVBOT_LOGIN_PORT", "4302"),
     }
 
 
@@ -522,12 +521,11 @@ def up(item, env_file):
             for key in (
                 "DATASET_FRONTEND_PORT",
                 "DATASET_API_PORT",
-                "DATASET_LOGIN_PORT",
             )
         ]
         if len(set(ports)) != len(ports):
-            fail("Frontend, API, and login ports must be distinct.")
-        for key in ("DATASET_FRONTEND_PORT", "DATASET_API_PORT", "DATASET_LOGIN_PORT"):
+            fail("Frontend and API ports must be distinct.")
+        for key in ("DATASET_FRONTEND_PORT", "DATASET_API_PORT"):
             try:
                 port = int(env[key])
                 if not 1 <= port <= 65535:
@@ -559,9 +557,9 @@ def up(item, env_file):
         fail(
             f"Dataset schema is {version}; this worktree requires {expected}. {guidance}"
         )
-    compose(RUNTIME, env, ["up", "-d", "api", "frontend", "local-login"], env_file)
+    compose(RUNTIME, env, ["up", "-d", "--remove-orphans", "api", "frontend"], env_file)
     print(
-        f"Dataset '{item['name']}' started. Local login: http://localhost:{env['DATASET_LOGIN_PORT']}"
+        f"Dataset '{item['name']}' started. Local login: http://localhost:{env['DATASET_FRONTEND_PORT']}/login"
     )
 
 
