@@ -1,23 +1,25 @@
-# Show the available development commands.
+# Show available commands.
 default:
     @just --list
 
-# Start the local stack using an env file (default: .env.local-stack).
+# Manage local datasets; run without arguments for help.
 [positional-arguments]
-up env_file=".env.local-stack":
-    @python3 tools/dev/stack.py up "$1"
+dataset *args:
+    @python3 tools/dev/dataset.py "$@"
 
-# Stop the local stack while retaining its database and audio data.
+# Start the selected dataset (optionally provide an env file).
 [positional-arguments]
-down env_file=".env.local-stack":
-    @python3 tools/dev/stack.py down "$1"
+up env_file=".env.local-stack.example":
+    @python3 tools/dev/dataset.py up --env-file "$1"
 
-# Show the local stack's container status.
-[positional-arguments]
-status env_file=".env.local-stack":
-    @python3 tools/dev/stack.py status "$1"
+# Stop this worktree's stack without deleting its dataset.
+down:
+    @python3 tools/dev/dataset.py down
 
-# Follow logs, optionally for one Compose service.
-[positional-arguments]
-logs env_file=".env.local-stack" service="":
-    @python3 tools/dev/stack.py logs "$1" "$2"
+# Show the selected dataset and local stack status.
+status:
+    @python3 tools/dev/dataset.py status
+
+# Follow this worktree's stack logs.
+logs:
+    @python3 tools/dev/dataset.py logs

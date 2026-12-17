@@ -33,3 +33,6 @@ tmp/
 
 # The local stack template contains no credentials.
 !.env.local-stack.example
+
+# Linked Git worktrees live inside the checkout when convenient.
+.worktrees/

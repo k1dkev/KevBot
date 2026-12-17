@@ -21,91 +21,40 @@ acceptance is separate from API/bot implementation and release verification.
 
 ## Local development
 
-### Local stack with `just`
-
-Install Docker with Compose v2, Python 3, and [`just`](https://just.systems/man/en/installation.html).
-From the repository root, create a disposable local configuration and start the stack:
+Install Docker with Compose v2, Python 3, and [`just`](https://just.systems/man/en/installation.html). Start the local Docker engine and use a checkout located where the engine can mount it. `just dataset` shows the data-management commands.
 
 ```sh
-cp .env.local-stack.example .env.local-stack
+# Create and select one dataset. The two seed inputs must come from the same v1 snapshot.
+just dataset create friends --seed /absolute/path/to/v1-data.sql /absolute/path/to/audio.zip
+# Or create an initially empty dataset instead:
+just dataset create scratch --empty
+
+just dataset list
+just dataset use friends
 just up
-```
-
-`just up` starts local MySQL and fake GCS, applies the schema migrations, and
-starts the API and frontend. It is safe to run again: the migration manager
-checks the current version, and Compose reuses existing containers and data.
-The first build and database initialization can take a few minutes. The bot
-is optional and is not started by this command.
-
-Once the services are ready, open <http://localhost:4302> to create a disposable
-local test session and go to the frontend. This local-only helper requires the
-development routes enabled in the example configuration; it is not Discord
-OAuth and must never be exposed as a production login. The frontend container
-uses an internal API URL; browsers use `NEXT_PUBLIC_API_URL`. Uploaded test data is
-stored only in the local stack.
-
-```sh
 just status
-just logs                         # Ctrl-C stops following, not the stack
-just logs .env.local-stack api    # one service
-just down                         # retains MySQL volume and fake GCS files
+just down
 ```
 
-Pass a different env file as the first argument, for example `just up
-/path/to/local.env` and `just down /path/to/local.env`. The file configures the
-same local project; it does not create a separate isolated stack. The commands
-reject hosted database and storage endpoints, remote Docker contexts, and
-conflicting fixed container names. Environment values are passed to Compose,
-not sourced as shell scripts. `just --list` shows the command menu.
+The first seed imports a copy of the v1 SQL, applies the baseline and forward migrations, checks every archive name against the database, and copies each MP3 to its ID-based object key. It does not modify the input files or invent original-audio copies. An empty dataset also receives the current schema. Setup can take a few minutes. Both database and object data persist in separate Docker volumes, including across `just down` and `just up`.
 
-Commands here match `main` at `41a221b` (2026-10-15). Use Docker with Compose
-`include` support for the service stack. For host development, the API declares
-Node `>=20.17.0 <21` (its image uses 20.17.0); frontend/formatting CI uses Node 22.
-Python tools use Python 3.12; host audio processing also requires FFmpeg/ffprobe.
+Open <http://localhost:4302> for the disposable local test login once the stack is ready. This login is only for the local development API; it is not Discord OAuth. The bot is not started by these commands. By default `just up` reads `.env.local-stack.example`. For a real OAuth test, copy it to `.env.local-stack`, configure local Discord credentials, and select it with `just up .env.local-stack` (or provide another env-file path). Database and storage endpoints are always the isolated local services; an env file cannot redirect dataset operations to hosted data.
 
-Supply your own ignored `dev.env` before running Compose. Its variables must
-satisfy the [included service files](docker-compose.dev.yml) and
-[API runtime validator](api/src/config/config.ts); the old
-[`api/.env.example`](api/.env.example) is incomplete and is not a full stack
-template. Environment-example cleanup remains under
-[#145](https://github.com/k1dkev/KevBot/issues/145).
+`just dataset list` discovers datasets from labeled Docker volumes on the active engine, and `*` marks the selection in the current worktree. Linked worktrees of this repository share the inventory and credentials but each remembers its own selection. Only one managed stack can run at a time; run `just down` in its worktree before switching. Docker Desktop and Colima are separate engines. Every command prints its context; change it explicitly with `DOCKER_CONTEXT=colima just dataset list` or `docker context use desktop-linux`.
 
-From the repository root:
+`just up` checks the selected database schema against the worktree and will not silently migrate it. After reviewing the migrations and making any desired backup, use `just dataset migrate` with the stack stopped. Downgrades are not supported; use a compatible worktree or a separate dataset.
+
+`just dataset delete <name>` refuses attached volumes and asks for the dataset name before deleting its database **and** audio volumes. `--yes` is available for explicit noninteractive use. Duplicate names are rejected, and incomplete creations remain labeled for inspection or deliberate deletion. No reset or deletion is implicit in `create`, `use`, `up`, or `down`.
+
+Selection lives in the worktree's Git metadata. Random local credentials and initialization details live in the shared Git directory under `kevbot/datasets/`, with restricted file permissions; they are not stored in Docker labels. Volume labels are the dataset inventory. If the repository and its Git metadata are deleted, the labeled volumes remain discoverable, but their database credentials cannot be reconstructed from the labels; retain a secure backup if the local data matters. Production-derived seed data belongs only in ignored local files, never in Git.
+
+For an optional linked worktree, use a subdirectory under the main checkout:
 
 ```sh
-docker compose --env-file dev.env -f docker-compose.dev.yml config --services
-docker compose --env-file dev.env -f docker-compose.dev.yml up --build
+git worktree add .worktrees/my-change -b my-change main
 ```
 
-This starts MySQL, fake GCS, API, tools, and frontend. It does **not** start the
-optional bot or apply migrations. An empty database needs an explicit migration before the API
-can satisfy its schema-version check. Use the
-[migration-manager instructions](tools/db/migration_manager/README.md) with an
-explicitly selected disposable/local database; sensitive fixture copying is not
-a prerequisite for automated tests. Do not treat the historical reseeding
-recipe as a production or recovery runbook.
-
-Run the frontend separately after configuring its ignored `.env.local` according
-to [frontend configuration](frontend/README.md#environment-variables) and
-[the validator](frontend/src/lib/config.ts). Give the API a distinct port from
-Next's default 3000, and set the browser API URL and Discord redirect to match
-your chosen local addresses.
-
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run dev
-```
-
-For a host API, install its dependencies with `npm --prefix api ci`, provide its
-required environment and run `npm --prefix api run dev`. Container and host
-database/storage addresses can differ; do not copy URLs blindly between them.
-See the [API runbook](api/README.md) for build/start and container testing.
-
-To stop this Compose project while retaining database volumes:
-
-```sh
-docker compose --env-file dev.env -f docker-compose.dev.yml down
-```
+`.worktrees/` is ignored by Git. Worktree-local selection is independent, while dataset volumes and credentials are shared by linked worktrees on the same Docker engine. A new worktree needs the updated commands before it can use them. The raw Compose files remain available for focused service development; see the component READMEs.
 
 ## Verification
 
