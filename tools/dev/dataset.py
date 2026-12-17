@@ -489,6 +489,25 @@ def runtime_environment(item, env_file=None):
             env_file = ROOT / env_file
         if not env_file.is_file():
             fail("Env file not found. Pass an existing path to just up.")
+        # Compose resolves quoting, interpolation, and shell precedence. Capture its
+        # environment privately: it may contain OAuth and dataset credentials.
+        resolved = compose(
+            RUNTIME,
+            env,
+            ["config", "--environment"],
+            env_file,
+            capture_output=True,
+            text=True,
+        ).stdout
+        values = dict(
+            line.split("=", 1) for line in resolved.splitlines() if "=" in line
+        )
+        for setting, target in (
+            ("KEVBOT_FRONTEND_PORT", "DATASET_FRONTEND_PORT"),
+            ("KEVBOT_API_PORT", "DATASET_API_PORT"),
+        ):
+            if values.get(setting):
+                env[target] = values[setting]
     return env, env_file
 
 
