@@ -194,9 +194,7 @@ def ensure_stopped():
         )
 
 
-def env_for(
-    item, credentials, migrations, frontend_port=None, api_port=None
-):
+def env_for(item, credentials, migrations, frontend_port=None, api_port=None):
     return {
         **os.environ,
         "DATASET_ID": item["id"],
