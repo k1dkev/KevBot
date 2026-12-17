@@ -7,8 +7,9 @@ import { api } from "@/lib/api-browser-client";
 import { logger } from "@/lib/logging/browser";
 import { LibrarySearchPanel } from "@/components/library-search-panel";
 import { useSearchContext } from "@/lib/contexts/search-context";
+import { useMusicPlayer } from "@/lib/contexts/music-player-context";
 import { useUserName } from "@/lib/hooks/useUserName";
-import { ApiPlaylist } from "@/lib/types";
+import { ApiPlaylist, ApiTrack } from "@/lib/types";
 import { searchHref } from "@/lib/search/search-navigation";
 
 // Server caps `limit` at 100 (api/src/config/config.ts: maxResultsPerPage).
@@ -35,6 +36,9 @@ export default function PlaylistPageClient({ playlist }: PlaylistPageClientProps
   const searchParams = useSearchParams();
   const { query, sort, order, includeDeleted } = useSearchContext();
   const ownerName = useUserName(playlist.user_id);
+  const { playPlaylist } = useMusicPlayer();
+  const [queueLoading, setQueueLoading] = useState(false);
+  const [queueError, setQueueError] = useState("");
 
   const [tracksTotal, setTracksTotal] = useState<number | null>(null);
 
@@ -65,6 +69,28 @@ export default function PlaylistPageClient({ playlist }: PlaylistPageClientProps
   const initial = playlist.name[0]?.toUpperCase() ?? "?";
   const ownerLabel = ownerName ?? `User #${playlist.user_id}`;
 
+  const handlePlayPlaylist = async () => {
+    setQueueLoading(true);
+    setQueueError("");
+    try {
+      const tracks: ApiTrack[] = [];
+      let offset = 0;
+      while (true) {
+        const page = await api.tracks.fetch({ playlist_id: playlist.id, limit: TRACK_FETCH_LIMIT, offset });
+        tracks.push(...page.data);
+        if (!page.pagination.hasNext || !page.data.length) break;
+        offset += page.data.length;
+      }
+      if (tracks.length) playPlaylist(tracks);
+      else setQueueError("This playlist has no tracks to play.");
+    } catch (err) {
+      logger.error({ component: "playlist", err }, "playlist.queue.load.failed");
+      setQueueError("Could not load this playlist. Please try again.");
+    } finally {
+      setQueueLoading(false);
+    }
+  };
+
   const handleClearPlaylist = () => {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("playlist_id");
@@ -86,6 +112,15 @@ export default function PlaylistPageClient({ playlist }: PlaylistPageClientProps
         </div>
       </div>
 
+      <button
+        type="button"
+        onClick={() => void handlePlayPlaylist()}
+        disabled={queueLoading}
+        className="rounded border px-4 py-2"
+      >
+        {queueLoading ? "Loading playlist..." : "Play playlist"}
+      </button>
+      {queueError && <p role="alert">{queueError}</p>}
       <div className="kb-stats-row">
         <div className="kb-stat-card">
           <div className="kb-stat-num">{tracksTotal?.toLocaleString() ?? "—"}</div>
