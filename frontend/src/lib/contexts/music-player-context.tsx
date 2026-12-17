@@ -18,6 +18,7 @@ interface MusicPlayerState {
 
 interface MusicPlayerActions {
   playTrack: (track: ApiTrack) => void;
+  playPlaylist: (tracks: ApiTrack[]) => void;
   pauseTrack: () => void;
   resumeTrack: () => void;
   seekTo: (time: number) => void;
@@ -43,6 +44,8 @@ interface MusicPlayerProviderProps {
 
 export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const queueRef = useRef<{ tracks: ApiTrack[]; index: number } | null>(null);
+  const startTrackRef = useRef<(track: ApiTrack) => void>(() => {});
   const pendingPlayRef = useRef<{ trackId: number; eventId: string; reported: boolean } | null>(null);
   const [state, setState] = useState<MusicPlayerState>({
     currentTrack: null,
@@ -93,6 +96,13 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     };
 
     const handleEnded = () => {
+      const queue = queueRef.current;
+      if (queue && queue.index + 1 < queue.tracks.length) {
+        queue.index += 1;
+        startTrackRef.current(queue.tracks[queue.index]);
+        return;
+      }
+      queueRef.current = null;
       setState((prev) => ({ ...prev, isPlaying: false, currentTime: 0 }));
     };
 
@@ -132,7 +142,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     }
   }, [state.volume]);
 
-  const playTrack = (track: ApiTrack) => {
+  const startTrack = (track: ApiTrack) => {
     if (audioRef.current) {
       pendingPlayRef.current = { trackId: track.id, eventId: crypto.randomUUID(), reported: false };
       // Use stream endpoint for better performance
@@ -145,6 +155,19 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
       }));
       audioRef.current.play().catch((err) => log.warn({ err, trackId: track.id }, "playback.play.failed"));
     }
+  };
+
+  startTrackRef.current = startTrack;
+
+  const playTrack = (track: ApiTrack) => {
+    queueRef.current = null;
+    startTrack(track);
+  };
+
+  const playPlaylist = (tracks: ApiTrack[]) => {
+    if (!tracks.length) return;
+    queueRef.current = { tracks, index: 0 };
+    startTrack(tracks[0]);
   };
 
   const pauseTrack = () => {
@@ -184,6 +207,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   const contextValue: MusicPlayerContextType = {
     ...state,
     playTrack,
+    playPlaylist,
     pauseTrack,
     resumeTrack,
     seekTo,
