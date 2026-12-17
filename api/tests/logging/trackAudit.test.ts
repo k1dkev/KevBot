@@ -9,6 +9,7 @@ import * as fs from "fs";
 import { normalizeAudioUpload } from "../../src/services/audioService";
 
 jest.mock("../../src/services/audioService", () => ({ normalizeAudioUpload: jest.fn() }));
+jest.mock("../../src/utils/audioUtils", () => ({ stripAudioMetadata: jest.fn().mockResolvedValue(undefined) }));
 
 function response() {
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() };

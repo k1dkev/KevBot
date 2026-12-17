@@ -76,6 +76,7 @@ async function runFirstPass(inputFile: string, signal?: AbortSignal): Promise<st
 
   const command = ffmpeg(inputFile)
     .audioFilter(`${LOUDNORM_FILTER_STRING}:print_format=json`)
+    .outputOptions(["-map 0:a:0", "-vn"])
     .format("null")
     .on("stderr", (line: string) => {
       if (line.trim().startsWith("{")) {
@@ -83,6 +84,7 @@ async function runFirstPass(inputFile: string, signal?: AbortSignal): Promise<st
       }
       if (collectingJson) {
         jsonData += line;
+        if (line.trim() === "}") collectingJson = false;
       }
     });
   await saveAudio(command, process.platform === "win32" ? "NUL" : "/dev/null", signal);
@@ -130,7 +132,16 @@ function runSecondPass(
     "linear=true:print_format=summary",
   ].join(":");
 
-  return saveAudio(ffmpeg(inputFile).audioFilter(loudnormFilter), outputFile, signal);
+  return saveAudio(ffmpeg(inputFile).audioFilter(loudnormFilter).outputOptions(audioOnlyOptions()), outputFile, signal);
+}
+
+function audioOnlyOptions(): string[] {
+  return ["-map 0:a:0", "-map_metadata -1", "-map_chapters -1", "-vn", "-id3v2_version 0", "-write_id3v1 0"];
+}
+
+/** Remove tags and artwork without re-encoding the original audio stream. */
+export async function stripAudioMetadata(inputFile: string, outputFile: string, signal?: AbortSignal): Promise<void> {
+  await saveAudio(ffmpeg(inputFile).outputOptions([...audioOnlyOptions(), "-c:a copy"]), outputFile, signal);
 }
 
 /**
