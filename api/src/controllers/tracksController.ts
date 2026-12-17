@@ -1,3 +1,4 @@
+import { stripAudioMetadata } from "../utils/audioUtils";
 import { parseByteRange } from "../utils/byteRange";
 import { Request, Response } from "express";
 import fs from "fs";
@@ -95,6 +96,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
   const postTrack = async (req: Request, res: Response) => {
     const file = req.file;
     let normalizedPath: string | undefined;
+    let sanitizedOriginalPath: string | undefined;
     try {
       const user = getAuthenticatedUser(req);
       const { name } = tracksSchemas.postTrackBodySchema.parse(req.body);
@@ -106,12 +108,14 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
       const parsedPath = path.parse(file.path);
       normalizedPath = `${parsedPath.dir}/${parsedPath.name}-normalized${parsedPath.ext}`;
       const duration = await normalizeAudioUpload(config, file, normalizedPath);
-      const track = await tracksService.postTrack(file.path, normalizedPath, name, duration, user.id);
+      sanitizedOriginalPath = `${parsedPath.dir}/${parsedPath.name}-original${parsedPath.ext}`;
+      await stripAudioMetadata(file.path, sanitizedOriginalPath);
+      const track = await tracksService.postTrack(sanitizedOriginalPath, normalizedPath, name, duration, user.id);
       getLogger().info({ actor_user_id: user.id, actor_type: user.role, track_id: track.id }, "audit.track.upload");
       res.status(StatusCodes.CREATED).json(track);
     } finally {
       await Promise.all(
-        [file?.path, normalizedPath].map(async (filePath) => {
+        [file?.path, normalizedPath, sanitizedOriginalPath].map(async (filePath) => {
           if (filePath) {
             await fs.promises.rm(filePath, { force: true }).catch((error) => {
               getLogger().warn({ component: "uploads", err: error }, "upload.cleanup.failed");
