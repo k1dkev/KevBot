@@ -76,7 +76,6 @@ class DatasetTests(unittest.TestCase):
                     {
                         "DATASET_FRONTEND_PORT": "3600",
                         "DATASET_API_PORT": "3601",
-                        "DATASET_LOGIN_PORT": "4602",
                     },
                     None,
                 ),
