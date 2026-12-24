@@ -36,3 +36,7 @@ tmp/
 
 # Linked Git worktrees live inside the checkout when convenient.
 .worktrees/
+
+# Do not commit v1 production or user data dumps.
+/v1/SQL/dumps/production_dumps/data.sql
+/v1/SQL/dumps/test_production_syncs/*_struct_dump*.sql
