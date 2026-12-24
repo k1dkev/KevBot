@@ -145,7 +145,7 @@ export function tracksServiceFactory(db: KevbotDb, tracksBucket: Bucket, authori
   };
 
   /**
-   * The normalized file is the main file that gets uploaded, but the original is posted too.
+   * The normalized file is used for playback; the original audio is retained without metadata.
    * It uses the loudnorm filter with print_format=json to gather stats.
    */
   const postTrack = async (
