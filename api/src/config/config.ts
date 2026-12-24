@@ -104,8 +104,6 @@ export type Secrets = z.infer<typeof secretsSchema>;
 export type Config = z.infer<typeof configSchema>;
 export type AppConfig = { config: Config; secrets: Secrets };
 
-export const ACCEPTABLE_DURATION_CHANGE_SECONDS = 0.05;
-
 export function configFactory(): AppConfig {
   try {
     // TODO(discord-auth): just put these directly into the config struct
@@ -149,9 +147,7 @@ export function configFactory(): AppConfig {
       jwtTokenExpirationTime: "1h",
       expectedDbVersion: "2.16.0",
       acceptableIntegratedLoudnessBand: 2.5,
-      // MP3 container durations include encoder delay and frame padding. Re-encoding
-      // can shift the reported duration by a frame without changing audible audio.
-      acceptableDurationChangeInSeconds: ACCEPTABLE_DURATION_CHANGE_SECONDS,
+      acceptableDurationChangeInSeconds: 0.05,
       maxResultsPerPage: 100,
       maxSearchQueryLength: 200,
       authAccessTokenTtlMinutes: accessTokenTtlMinutes,
