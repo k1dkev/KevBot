@@ -211,7 +211,7 @@ describe("idempotent playback reporting", () => {
       Number(
         (
           await db
-            .selectFrom("playback_events")
+            .selectFrom("track_plays")
             .select((eb) => eb.fn.countAll<number>().as("n"))
             .executeTakeFirstOrThrow()
         ).n,
@@ -245,9 +245,9 @@ describe("idempotent playback reporting", () => {
       .executeTakeFirst();
     const historyBefore = await db.selectFrom("track_plays").selectAll().where("track_id", "=", eligibleId).execute();
     await report(body, null).expect(401);
-    expect(
-      await db.selectFrom("playback_events").selectAll().where("event_id", "=", body.event_id).execute(),
-    ).toHaveLength(0);
+    expect(await db.selectFrom("track_plays").selectAll().where("event_id", "=", body.event_id).execute()).toHaveLength(
+      0,
+    );
     expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", eligibleId).execute()).toEqual(
       historyBefore,
     );
@@ -256,6 +256,29 @@ describe("idempotent playback reporting", () => {
     ).toEqual(countsBefore);
     await report(body, browser).expect(201);
     await report(body, browser).expect(200);
+  });
+  it("records a sequential playlist session once and each track once", async () => {
+    const session = randomUUID();
+    const first = {
+      event_id: randomUUID(),
+      track_id: 23,
+      play_type: "playlist",
+      source: { type: "playlist", playlist_id: 55 },
+      playlist_session_id: session,
+      playback_started: true,
+    };
+    const second = { ...first, event_id: randomUUID(), track_id: eligibleId };
+    await report(first).expect(201);
+    await report(second).expect(201);
+    await report(first).expect(200);
+    expect(await db.selectFrom("playlist_plays").selectAll().where("session_id", "=", session).execute()).toHaveLength(
+      1,
+    );
+    expect(
+      await db.selectFrom("track_plays").selectAll().where("playlist_session_id", "=", session).execute(),
+    ).toHaveLength(2);
+    await report({ ...first, event_id: randomUUID() }, otherActor).expect(409);
+    await report({ ...first, event_id: randomUUID(), playlist_session_id: undefined }).expect(400);
   });
   it("logs special-pool source identity without fake playlist IDs", async () => {
     const body = {
@@ -267,7 +290,7 @@ describe("idempotent playback reporting", () => {
     };
     await report(body).expect(201);
     const stored = await db
-      .selectFrom("playback_events")
+      .selectFrom("track_plays")
       .selectAll()
       .where("event_id", "=", body.event_id)
       .executeTakeFirstOrThrow();

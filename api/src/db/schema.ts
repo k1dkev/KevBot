@@ -14,7 +14,7 @@ export interface Database {
   user_greetings: UserGreetingsTable;
   users: UsersTable;
   sessions: SessionsTable;
-  playback_events: PlaybackEventsTable;
+  legacy_playback_events: PlaybackEventsTable;
   authorization_state: AuthorizationStateTable;
 }
 
@@ -29,6 +29,7 @@ export type NewSchemaVersion = Insertable<SchemaVersionTable>;
 export type SchemaVersionUpdate = Updateable<SchemaVersionTable>;
 
 export interface PlaylistPlaysTable {
+  session_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<number>;
   playlist_id: number;
   played_at: Generated<Date>;
@@ -71,6 +72,10 @@ export type NewTrackPlayCount = Insertable<TrackPlayCountsTable>;
 export type TrackPlayCountUpdate = Updateable<TrackPlayCountsTable>;
 
 export interface TrackPlaysTable {
+  event_id: ColumnType<string | null, string | null | undefined, string | null>;
+  source_type: ColumnType<string | null, string | null | undefined, string | null>;
+  playlist_id: ColumnType<number | null, number | null | undefined, number | null>;
+  playlist_session_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<number>;
   track_id: number;
   played_at: Generated<Date>;

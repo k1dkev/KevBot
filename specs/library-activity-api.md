@@ -85,19 +85,26 @@ play_type is a descriptive string:
 | raid | 3 | Raid playback |
 | farewell | 4 | Direct-track farewell |
 | playlist_greeting | 5 | Track selected from a playlist greeting |
+| playlist | 6 | Track started during sequential playlist playback |
 
 Forward the exact source returned by random selection. random requires a
 source. playlist_greeting requires a playlist source. A playlist source is
-valid only for random and playlist_greeting; non-playlist pool sources are
+valid only for random, playlist_greeting, and playlist; non-playlist pool sources are
 valid only for random. Direct-track plays omit source.
 
-The first accepted report writes the idempotency record, canonical track_plays
-history, authenticated play counters, and (when the source is a playlist)
-playlist_plays in one transaction, returning 201. Existing anonymous history
+For sequential playback, use `play_type: "playlist"`, a playlist source, and a
+`playlist_session_id` UUID shared by every track in that listening session. Generate
+one `event_id` per track start and reuse it for retries. The first started track
+creates a playlist play; later tracks add track plays to that session. A session
+belongs to one user and one playlist.
+
+The first accepted report writes track_plays history and event identity,
+authenticated play counters, and (when the source is a playlist) playlist_plays
+in one transaction, returning 201. Existing anonymous history
 remains excluded from aggregated counts and rankings. An exact retry returns
 200 without incrementing history or counters. Reusing an event ID for a different actor,
-track, play type, or source returns 409. The playback_events table stores the
-idempotency identity; track_plays remains the canonical play-history feed.
+track, play type, or source returns 409. The track_plays table stores new identities. Legacy event identities are retained
+separately for retries because they cannot be reliably matched to old history.
 
 This replaces POST /v1/plays/tracks and POST /v1/plays/playlists/random. A
 UUID deduplicates retries; it is not proof that audio actually played. The API

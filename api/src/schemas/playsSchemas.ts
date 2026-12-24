@@ -17,12 +17,30 @@ export const playbackEventBodySchema = z
       .uuid()
       .transform((value) => value.toLowerCase()),
     track_id: z.number().int().positive(),
-    play_type: z.enum(["play", "random", "greeting", "raid", "farewell", "playlist_greeting"]),
+    play_type: z.enum(["play", "random", "greeting", "raid", "farewell", "playlist_greeting", "playlist"]),
     source: playbackSourceSchema.optional(),
     playback_started: z.literal(true),
+    playlist_session_id: z
+      .string()
+      .uuid()
+      .transform((value) => value.toLowerCase())
+      .optional(),
   })
   .strict()
-  .superRefine(({ play_type, source }, context) => {
+  .superRefine(({ play_type, source, playlist_session_id }, context) => {
+    if (play_type === "playlist" && (source?.type !== "playlist" || !playlist_session_id)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Playlist playback requires a playlist source and session ID",
+      });
+    }
+    if (play_type !== "playlist" && playlist_session_id) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["playlist_session_id"],
+        message: "Session ID is only valid for playlist playback",
+      });
+    }
     if (play_type === "random" && !source) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: ["source"], message: "Random play requires a source" });
     }
@@ -33,11 +51,16 @@ export const playbackEventBodySchema = z
         message: "Playlist greeting requires a playlist source",
       });
     }
-    if (source?.type === "playlist" && play_type !== "random" && play_type !== "playlist_greeting") {
+    if (
+      source?.type === "playlist" &&
+      play_type !== "random" &&
+      play_type !== "playlist_greeting" &&
+      play_type !== "playlist"
+    ) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["source"],
-        message: "Playlist sources are only valid for random and playlist-greeting plays",
+        message: "Playlist sources are only valid for random, playlist-greeting, and playlist plays",
       });
     }
     if (source && source.type !== "playlist" && play_type !== "random") {
@@ -48,8 +71,9 @@ export const playbackEventBodySchema = z
       });
     }
   })
-  .transform(({ event_id, track_id, play_type, source }) => ({
+  .transform(({ event_id, track_id, play_type, source, playlist_session_id }) => ({
     event_id,
+    playlist_session_id,
     track_id,
     play_type: PLAYBACK_KIND_TO_TYPE[play_type as PlaybackKind],
     source_type: source?.type ?? "direct",

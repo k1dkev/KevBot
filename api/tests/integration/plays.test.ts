@@ -61,9 +61,9 @@ describe("POST /v1/plays/events", () => {
       playback_started: true,
     };
     await request(app).post("/v1/plays/events").send(body).expect(401);
-    expect(
-      await db.selectFrom("playback_events").selectAll().where("event_id", "=", body.event_id).execute(),
-    ).toHaveLength(0);
+    expect(await db.selectFrom("track_plays").selectAll().where("event_id", "=", body.event_id).execute()).toHaveLength(
+      0,
+    );
     expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", trackId).execute()).toHaveLength(0);
 
     await db.insertInto("track_plays").values({ track_id: trackId, play_type: 0, user_id: null }).execute();
@@ -90,7 +90,7 @@ describe("POST /v1/plays/events", () => {
     await request(app).post("/v1/plays/events").auth(jwtToken, { type: "bearer" }).send(body).expect(201);
 
     const event = await db
-      .selectFrom("playback_events")
+      .selectFrom("track_plays")
       .selectAll()
       .where("event_id", "=", body.event_id)
       .executeTakeFirst();
@@ -104,6 +104,24 @@ describe("POST /v1/plays/events", () => {
       raw_total_play_count: 1,
       total_play_count: 1,
     });
+  });
+
+  it("recognizes a legacy event without creating another track play", async () => {
+    const jwtToken = await getLoginTokenAndTestResult(user_login, app);
+    const eventId = randomUUID();
+    await db
+      .insertInto("legacy_playback_events")
+      .values({ event_id: eventId, track_id: 40, user_id: 1, play_type: 0, source_type: "direct", playlist_id: null })
+      .execute();
+    const before = await db.selectFrom("track_plays").selectAll().where("track_id", "=", 40).execute();
+    const body = { event_id: eventId, track_id: 40, play_type: "play", playback_started: true };
+    await request(app).post("/v1/plays/events").auth(jwtToken, { type: "bearer" }).send(body).expect(200);
+    expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", 40).execute()).toEqual(before);
+    await request(app)
+      .post("/v1/plays/events")
+      .auth(jwtToken, { type: "bearer" })
+      .send({ ...body, track_id: 23 })
+      .expect(409);
   });
 
   it("rejects invalid supplied credentials", async () => {
