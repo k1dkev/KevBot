@@ -204,3 +204,46 @@ test("a late 401 for an old token does not discard a newer refresh", async () =>
     api.close();
   }
 });
+
+test("playback reports retry once with the same event ID after an uncertain failure", async () => {
+  const bodies: string[] = [];
+  const api = createApiClient({
+    baseUrl: "https://api.test",
+    fetch: async (input, init) => {
+      if (new URL(String(input)).pathname === "/v1/auth/refresh")
+        return json({ access_token: jwt("user"), token_type: "Bearer", expires_in: 3600 });
+      bodies.push(String(init?.body));
+      if (bodies.length === 1) throw new Error("connection lost after sending");
+      return json({ event_id: "event-id", duplicate: true });
+    },
+  });
+  try {
+    assert.deepEqual(await api.plays.report(42, "event-id"), { event_id: "event-id", duplicate: true });
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[0], bodies[1]);
+    assert.equal(JSON.parse(bodies[1]).event_id, "event-id");
+  } finally {
+    api.close();
+  }
+});
+
+test("playback report retries are bounded and skip non-transient errors", async () => {
+  for (const status of [400, 429, 503]) {
+    let attempts = 0;
+    const api = createApiClient({
+      baseUrl: "https://api.test",
+      fetch: async (input) => {
+        if (new URL(String(input)).pathname === "/v1/auth/refresh")
+          return json({ access_token: jwt("user"), token_type: "Bearer", expires_in: 3600 });
+        attempts++;
+        return json({}, status);
+      },
+    });
+    try {
+      await assert.rejects(api.plays.report(42, "event-id"));
+      assert.equal(attempts, status === 503 ? 2 : 1);
+    } finally {
+      api.close();
+    }
+  }
+});
