@@ -33,13 +33,9 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
     trx: Transaction<Database>,
     track_id: number,
     play_type: PlayType,
-    user_id: number | null,
+    user_id: number,
   ) => {
     await trx.insertInto("track_plays").values({ track_id, play_type, user_id }).execute();
-
-    // Anonymous events remain visible in history but do not affect public
-    // play totals, per-type counts, or most-played rankings.
-    if (user_id === null) return;
 
     // Increment raw_total_play_count
     await trx
@@ -86,7 +82,7 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
     source_type: string;
     playlist_id?: number;
   }
-  const reportPlayback = async (event: PlaybackEvent, userId: number | null) => {
+  const reportPlayback = async (event: PlaybackEvent, userId: number) => {
     const values = {
       event_id: event.event_id,
       track_id: event.track_id,

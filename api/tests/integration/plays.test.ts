@@ -42,7 +42,7 @@ afterAll(async () => {
 });
 
 describe("POST /v1/plays/events", () => {
-  it("records anonymous plays in history without changing aggregate totals", async () => {
+  it("rejects anonymous reports and preserves legacy anonymous aggregation behavior", async () => {
     const added = await db
       .insertInto("tracks")
       .values({ name: "anonymousonly", duration: 3, user_id: 1 })
@@ -60,18 +60,13 @@ describe("POST /v1/plays/events", () => {
       play_type: "play",
       playback_started: true,
     };
-    await request(app).post("/v1/plays/events").send(body).expect(201);
+    await request(app).post("/v1/plays/events").send(body).expect(401);
+    expect(
+      await db.selectFrom("playback_events").selectAll().where("event_id", "=", body.event_id).execute(),
+    ).toHaveLength(0);
+    expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", trackId).execute()).toHaveLength(0);
 
-    const event = await db
-      .selectFrom("playback_events")
-      .selectAll()
-      .where("event_id", "=", body.event_id)
-      .executeTakeFirst();
-    const history = await db.selectFrom("track_plays").selectAll().where("track_id", "=", trackId).execute();
-    expect(event?.user_id).toBeNull();
-    expect(history).toHaveLength(1);
-    expect(history[0].user_id).toBeNull();
-
+    await db.insertInto("track_plays").values({ track_id: trackId, play_type: 0, user_id: null }).execute();
     await aggregatePlayCounts(db);
     expect(
       await db.selectFrom("track_play_type_counts").selectAll().where("track_id", "=", trackId).execute(),
@@ -111,7 +106,7 @@ describe("POST /v1/plays/events", () => {
     });
   });
 
-  it("rejects invalid supplied credentials rather than downgrading them to anonymous", async () => {
+  it("rejects invalid supplied credentials", async () => {
     await request(app)
       .post("/v1/plays/events")
       .set("Authorization", "Bearer not-a-valid-token")

@@ -22,8 +22,8 @@ An actor token retains bot service provenance, but its signed actor ID/snowflake
 must match the current user record on every authenticated request. Browser user
 tokens and delegated actor tokens cannot call actor resolution. Forged/expired
 tokens and mismatched actors fail authentication. A service-only token cannot
-mutate library resources or masquerade as user ID 0. Existing optional-auth play
-endpoints may record anonymous plays, but never attribute them to ID 0.
+mutate library resources or masquerade as user ID 0. Playback reports require
+an authenticated user or delegated bot actor.
 
 The service API key is a privileged trust boundary: anyone holding it can resolve
 actors. Keep it server-only, rotate it if exposed, use HTTPS outside local

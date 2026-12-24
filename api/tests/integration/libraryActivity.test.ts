@@ -231,7 +231,7 @@ describe("idempotent playback reporting", () => {
     expect(await count()).toBe(before + 1);
   });
 
-  it("keeps anonymous events in history without affecting totals or rankings", async () => {
+  it("rejects anonymous playback reports without changing history or counters", async () => {
     const body = {
       event_id: randomUUID(),
       track_id: eligibleId,
@@ -243,43 +243,19 @@ describe("idempotent playback reporting", () => {
       .selectAll()
       .where("track_id", "=", eligibleId)
       .executeTakeFirst();
-    const typeCountBefore = await db
-      .selectFrom("track_play_type_counts")
-      .selectAll()
-      .where("track_id", "=", eligibleId)
-      .where("play_type", "=", 0)
-      .executeTakeFirst();
-
-    await report(body, null).expect(201);
-    await report(body, null).expect(200);
-    const event = await db
-      .selectFrom("playback_events")
-      .selectAll()
-      .where("event_id", "=", body.event_id)
-      .executeTakeFirstOrThrow();
-    expect(event.user_id).toBeNull();
+    const historyBefore = await db.selectFrom("track_plays").selectAll().where("track_id", "=", eligibleId).execute();
+    await report(body, null).expect(401);
     expect(
-      await db
-        .selectFrom("track_plays")
-        .selectAll()
-        .where("track_id", "=", eligibleId)
-        .where("user_id", "is", null)
-        .execute(),
-    ).toHaveLength(1);
+      await db.selectFrom("playback_events").selectAll().where("event_id", "=", body.event_id).execute(),
+    ).toHaveLength(0);
+    expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", eligibleId).execute()).toEqual(
+      historyBefore,
+    );
     expect(
       await db.selectFrom("track_play_counts").selectAll().where("track_id", "=", eligibleId).executeTakeFirst(),
     ).toEqual(countsBefore);
-    expect(
-      await db
-        .selectFrom("track_play_type_counts")
-        .selectAll()
-        .where("track_id", "=", eligibleId)
-        .where("play_type", "=", 0)
-        .executeTakeFirst(),
-    ).toEqual(typeCountBefore);
-    expect((await list("play_history")).body.data[0]).toMatchObject({ track_id: eligibleId, actor_id: null });
-    expect((await list("most_played")).body.data.map((track: { id: number }) => track.id)).not.toContain(eligibleId);
-    await report(body, browser).expect(409);
+    await report(body, browser).expect(201);
+    await report(body, browser).expect(200);
   });
   it("logs special-pool source identity without fake playlist IDs", async () => {
     const body = {
