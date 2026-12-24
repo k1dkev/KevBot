@@ -11,9 +11,12 @@ test("plays playlist tracks in order and manual selection clears the queue", asy
       },
     });
   });
+  const reports: Record<string, unknown>[] = [];
   const events: number[] = [];
   await page.route("**/v1/plays/events", async (route) => {
-    events.push(route.request().postDataJSON().track_id);
+    const report = route.request().postDataJSON();
+    reports.push(report);
+    events.push(report.track_id);
     await route.fulfill({ status: 201, contentType: "application/json", body: "{}" });
   });
   await page.goto("/playlist/10");
@@ -23,8 +26,17 @@ test("plays playlist tracks in order and manual selection clears the queue", asy
     (window as unknown as { testAudio: HTMLAudioElement }).testAudio.dispatchEvent(new Event("ended")),
   );
   await expect.poll(() => events).toEqual([1, 2]);
+  expect(reports[0]).toMatchObject({
+    play_type: "playlist",
+    source: { type: "playlist", playlist_id: 10 },
+    playlist_session_id: expect.any(String),
+  });
+  expect(reports[1].playlist_session_id).toBe(reports[0].playlist_session_id);
+  expect(reports[1].event_id).not.toBe(reports[0].event_id);
   await page.getByRole("button", { name: "Play clip003", exact: true }).click();
   await expect.poll(() => events).toEqual([1, 2, 3]);
+  expect(reports[2]).toMatchObject({ play_type: "play" });
+  expect(reports[2].playlist_session_id).toBeUndefined();
   await page.evaluate(() =>
     (window as unknown as { testAudio: HTMLAudioElement }).testAudio.dispatchEvent(new Event("ended")),
   );

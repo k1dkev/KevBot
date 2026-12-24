@@ -250,12 +250,23 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     return doFetch<UnifiedSearchResponse>("/v1/search", undefined, query);
   }
 
-  async function reportPlay(trackId: number, eventId: string): Promise<unknown> {
+  async function reportPlay(
+    trackId: number,
+    eventId: string,
+    playlist?: { id: number; sessionId: string },
+  ): Promise<unknown> {
     const send = () =>
       doFetch<unknown>("/v1/plays/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event_id: eventId, track_id: trackId, play_type: "play" }),
+        body: JSON.stringify({
+          event_id: eventId,
+          track_id: trackId,
+          play_type: playlist ? "playlist" : "play",
+          ...(playlist
+            ? { source: { type: "playlist", playlist_id: playlist.id }, playlist_session_id: playlist.sessionId }
+            : {}),
+        }),
       });
     try {
       return await send();

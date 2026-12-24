@@ -81,7 +81,7 @@ export default function PlaylistPageClient({ playlist }: PlaylistPageClientProps
         if (!page.pagination.hasNext || !page.data.length) break;
         offset += page.data.length;
       }
-      if (tracks.length) playPlaylist(tracks);
+      if (tracks.length) playPlaylist(tracks, playlist.id);
       else setQueueError("This playlist has no tracks to play.");
     } catch (err) {
       logger.error({ component: "playlist", err }, "playlist.queue.load.failed");
