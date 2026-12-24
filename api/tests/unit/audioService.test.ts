@@ -83,3 +83,10 @@ it("does not start processing after cancellation", async () => {
   });
   expect(audioUtils.getTrackMetaData).not.toHaveBeenCalled();
 });
+
+it("rejects a materially changed output duration", async () => {
+  jest.spyOn(audioUtils, "getTrackMetaData").mockResolvedValueOnce(metadata(4)).mockResolvedValueOnce(metadata(4.1));
+  await expect(
+    normalizeAudioUpload({ ...config, acceptableDurationChangeInSeconds: 0.05 }, upload, "/test/output.mp3"),
+  ).rejects.toMatchObject({ output: { statusCode: 500 } });
+});

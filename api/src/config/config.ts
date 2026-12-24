@@ -147,7 +147,7 @@ export function configFactory(): AppConfig {
       jwtTokenExpirationTime: "1h",
       expectedDbVersion: "2.16.0",
       acceptableIntegratedLoudnessBand: 2.5,
-      acceptableDurationChangeInSeconds: 0.01,
+      acceptableDurationChangeInSeconds: 0.05,
       maxResultsPerPage: 100,
       maxSearchQueryLength: 200,
       authAccessTokenTtlMinutes: accessTokenTtlMinutes,
