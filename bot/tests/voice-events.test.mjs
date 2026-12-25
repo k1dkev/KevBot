@@ -59,7 +59,7 @@ test("join plays the member's exact configured greeting in the destination chann
 test("playlist greeting uses typed playlist playback", async () => {
   const { events, plays } = fixture({ greeting: { greeting_track_id: null, greeting_playlist_id: 22 } });
   await events.handle(state(null), state(channelB));
-  assert.equal(plays[0].kind, "playlist_greeting");
+  assert.equal(plays[0].kind, "greeting");
   assert.equal(plays[0].playlistId, 22);
 });
 

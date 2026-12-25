@@ -86,7 +86,7 @@ beforeAll(async () => {
     ])
     .execute();
   await db
-    .insertInto("track_plays")
+    .insertInto("track_play_events")
     .values([
       { track_id: 23, play_type: 0, user_id: 1337, played_at: new Date("2026-01-01T00:00:00Z") },
       { track_id: 23, play_type: 1, user_id: 1, played_at: new Date("2026-01-01T00:00:01Z") },
@@ -188,30 +188,32 @@ describe("idempotent playback reporting", () => {
       event_id: randomUUID(),
       track_id: 23,
       play_type: "random",
-      source: { type: "playlist", playlist_id: 55 },
-      playback_started: true,
+      source: "playlist",
+      playlist_id: 55,
     };
-    const before = await db.selectFrom("track_plays").selectAll().where("track_id", "=", 23).execute();
+    const before = await db.selectFrom("track_play_events").selectAll().where("track_id", "=", 23).execute();
     const responses = await Promise.all(Array.from({ length: 5 }, () => report(body)));
     expect(responses.filter((r) => r.status === 201)).toHaveLength(1);
     expect(responses.filter((r) => r.status === 200)).toHaveLength(4);
-    const events = await db.selectFrom("track_plays").selectAll().where("track_id", "=", 23).execute();
+    const events = await db.selectFrom("track_play_events").selectAll().where("track_id", "=", 23).execute();
     expect(events).toHaveLength(before.length + 1);
-    expect(await db.selectFrom("playlist_plays").selectAll().where("playlist_id", "=", 55).execute()).toHaveLength(1);
+    expect(
+      await db.selectFrom("playlist_play_sessions").selectAll().where("playlist_id", "=", 55).execute(),
+    ).toHaveLength(1);
     expect(
       (await db.selectFrom("track_play_counts").selectAll().where("track_id", "=", 23).executeTakeFirstOrThrow())
         .raw_total_play_count,
     ).toBe(1);
-    await report({ ...body, source: { type: "all_tracks" } }).expect(409);
+    await report({ ...body, source: "all_tracks", playlist_id: undefined }).expect(409);
     await report(body, otherActor).expect(409);
   });
   it("rejects invalid starts and bot-service-only credentials while accepting browser sessions", async () => {
-    const body = { event_id: randomUUID(), track_id: 23, play_type: "play", playback_started: true };
+    const body = { event_id: randomUUID(), track_id: 23, play_type: "play" };
     const count = async () =>
       Number(
         (
           await db
-            .selectFrom("playback_events")
+            .selectFrom("track_play_events")
             .select((eb) => eb.fn.countAll<number>().as("n"))
             .executeTakeFirstOrThrow()
         ).n,
@@ -221,10 +223,10 @@ describe("idempotent playback reporting", () => {
     await report(body, service).expect(403);
     await report({ ...body, track_id: 999999 }).expect(404);
     await report({ ...body, track_id: 50 }).expect(404);
-    await report({ ...body, play_type: "random", source: { type: "playlist", playlist_id: 999999 } }).expect(404);
-    await report({ ...body, source: { type: "playlist", playlist_id: 55 } }).expect(400);
+    await report({ ...body, play_type: "random", source: "playlist", playlist_id: 999999 }).expect(404);
+    await report({ ...body, source: "playlist", playlist_id: 55 }).expect(400);
     await report({ ...body, play_type: "playlist_greeting" }).expect(400);
-    await report({ ...body, play_type: "random", source: { type: "playlist", playlist_id: 56 } }).expect(400);
+    await report({ ...body, play_type: "random", source: "playlist", playlist_id: 56 }).expect(400);
     await report({ ...body, play_type: "farewell" }).expect(400);
     await report({ ...body, play_type: "random" }).expect(400);
     await report(body, browser).expect(201);
@@ -236,19 +238,22 @@ describe("idempotent playback reporting", () => {
       event_id: randomUUID(),
       track_id: eligibleId,
       play_type: "play",
-      playback_started: true,
     };
     const countsBefore = await db
       .selectFrom("track_play_counts")
       .selectAll()
       .where("track_id", "=", eligibleId)
       .executeTakeFirst();
-    const historyBefore = await db.selectFrom("track_plays").selectAll().where("track_id", "=", eligibleId).execute();
+    const historyBefore = await db
+      .selectFrom("track_play_events")
+      .selectAll()
+      .where("track_id", "=", eligibleId)
+      .execute();
     await report(body, null).expect(401);
     expect(
-      await db.selectFrom("playback_events").selectAll().where("event_id", "=", body.event_id).execute(),
+      await db.selectFrom("track_play_events").selectAll().where("event_id", "=", body.event_id).execute(),
     ).toHaveLength(0);
-    expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", eligibleId).execute()).toEqual(
+    expect(await db.selectFrom("track_play_events").selectAll().where("track_id", "=", eligibleId).execute()).toEqual(
       historyBefore,
     );
     expect(
@@ -257,21 +262,79 @@ describe("idempotent playback reporting", () => {
     await report(body, browser).expect(201);
     await report(body, browser).expect(200);
   });
+  it("records a sequential playlist session once and each track once", async () => {
+    const session = randomUUID();
+    const first = {
+      event_id: randomUUID(),
+      track_id: 23,
+      play_type: "sequential",
+      source: "playlist",
+      playlist_id: 55,
+      playlist_session_id: session,
+    };
+    const second = { ...first, event_id: randomUUID(), track_id: eligibleId };
+    await report(first).expect(201);
+    await report(second).expect(201);
+    await report(first).expect(200);
+    const storedSession = await db
+      .selectFrom("playlist_play_sessions")
+      .selectAll()
+      .where("session_id", "=", session)
+      .executeTakeFirstOrThrow();
+    expect(
+      await db
+        .selectFrom("track_play_events")
+        .selectAll()
+        .where("playlist_session_id", "=", storedSession.id)
+        .execute(),
+    ).toHaveLength(2);
+    await report({ ...first, event_id: randomUUID() }, otherActor).expect(409);
+    await report({ ...first, event_id: randomUUID(), playlist_session_id: undefined }).expect(400);
+  });
+  it("records greetings and farewells from playlists as one-track sessions", async () => {
+    for (const playType of ["greeting", "farewell"]) {
+      const eventId = randomUUID();
+      const body = {
+        event_id: eventId,
+        track_id: eligibleId,
+        play_type: playType,
+        source: "playlist",
+        playlist_id: 55,
+      };
+      await report(body).expect(201);
+      await report(body).expect(200);
+      const track = await db
+        .selectFrom("track_play_events")
+        .selectAll()
+        .where("event_id", "=", eventId)
+        .executeTakeFirstOrThrow();
+      expect(track.playlist_session_id).not.toBeNull();
+      const session = await db
+        .selectFrom("playlist_play_sessions")
+        .selectAll()
+        .where("id", "=", track.playlist_session_id!)
+        .executeTakeFirstOrThrow();
+      expect(session.playlist_id).toBe(55);
+      expect(
+        await db.selectFrom("track_play_events").selectAll().where("playlist_session_id", "=", session.id).execute(),
+      ).toHaveLength(1);
+      await report({ ...body, event_id: randomUUID(), playlist_session_id: randomUUID() }).expect(400);
+    }
+  });
   it("logs special-pool source identity without fake playlist IDs", async () => {
     const body = {
       event_id: randomUUID(),
       track_id: eligibleId,
       play_type: "random",
-      source: { type: "all_tracks" },
-      playback_started: true,
+      source: "all_tracks",
     };
     await report(body).expect(201);
     const stored = await db
-      .selectFrom("playback_events")
+      .selectFrom("track_play_events")
       .selectAll()
       .where("event_id", "=", body.event_id)
       .executeTakeFirstOrThrow();
-    expect(stored).toMatchObject({ playlist_id: null, source_type: "all_tracks" });
+    expect(stored).toMatchObject({ playlist_session_id: null, source_type: "all_tracks" });
     await db.updateTable("tracks").set({ deleted_at: new Date() }).where("id", "=", eligibleId).execute();
     await report(body).expect(200); // retry remains idempotent after a later library change
   });
