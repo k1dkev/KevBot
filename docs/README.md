@@ -76,6 +76,6 @@ The audit maps historical [#74](https://github.com/k1dkev/KevBot/issues/74),
 
 Release/protection prose now describes observed configuration. Choosing changes
 to those settings or release-retention policy still requires an owner decision.
-Public-read/anonymous-play/deleted-content policy is also unresolved; linking
-the current routes does not settle it. This work **Addresses #145**, and does
+Public-read and deleted-content policy remain unresolved; playback reports
+require authentication. This work **Addresses #145**, and does
 not claim all of its acceptance criteria are complete.

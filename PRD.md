@@ -77,8 +77,8 @@ environment before release.
 ## Boundaries and open decisions
 
 The API continues to use MySQL, Kysely, GCS, and the existing migration system
-as the starting point. Public-read and anonymous-playback policy, final playback
-interruption behavior, production origin and session configuration, rate limits,
+as the starting point. Public-read policy, final playback interruption behavior,
+production origin and session configuration, rate limits,
 and operational monitoring need review before release. Payments, automated
 moderation, listening rooms, advanced analytics, audio effects, and provider
 replacement are not required unless separately prioritized.

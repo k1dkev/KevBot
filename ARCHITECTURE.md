@@ -51,9 +51,9 @@ and no bot database/GCS credentials. They do not establish runtime completion.
 [#157](https://github.com/k1dkev/KevBot/issues/157) owns the API actor/policy work
 and matching public API docs; #158–#163 cover the remaining adapters/acceptance.
 
-Some read/search/play routes currently permit anonymous access. Reconciling
-that behavior with security prose, deleted-content visibility and intended
-public access remains #145. Route/schema code is the observed baseline; this
+Some read and search routes currently permit anonymous access; playback reports
+require authentication. Reconciling read access, deleted-content visibility and
+intended public access remains #145. Route/schema code is the observed baseline; this
 architecture does not choose a new security policy or duplicate endpoint tables.
 
 ## Audio and persistence flow
