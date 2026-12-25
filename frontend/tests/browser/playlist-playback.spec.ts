@@ -27,8 +27,9 @@ test("plays playlist tracks in order and manual selection clears the queue", asy
   );
   await expect.poll(() => events).toEqual([1, 2]);
   expect(reports[0]).toMatchObject({
-    play_type: "playlist",
-    source: { type: "playlist", playlist_id: 10 },
+    play_type: "sequential",
+    source: "playlist",
+    playlist_id: 10,
     playlist_session_id: expect.any(String),
   });
   expect(reports[1].playlist_session_id).toBe(reports[0].playlist_session_id);

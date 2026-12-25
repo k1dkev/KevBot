@@ -262,9 +262,9 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
         body: JSON.stringify({
           event_id: eventId,
           track_id: trackId,
-          play_type: playlist ? "playlist" : "play",
+          play_type: playlist ? "sequential" : "play",
           ...(playlist
-            ? { source: { type: "playlist", playlist_id: playlist.id }, playlist_session_id: playlist.sessionId }
+            ? { source: "playlist", playlist_id: playlist.id, playlist_session_id: playlist.sessionId }
             : {}),
         }),
       });
