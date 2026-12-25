@@ -58,7 +58,6 @@ describe("POST /v1/plays/events", () => {
       event_id: randomUUID(),
       track_id: trackId,
       play_type: "play",
-      playback_started: true,
     };
     await request(app).post("/v1/plays/events").send(body).expect(401);
     expect(await db.selectFrom("track_plays").selectAll().where("event_id", "=", body.event_id).execute()).toHaveLength(
@@ -85,7 +84,6 @@ describe("POST /v1/plays/events", () => {
       event_id: randomUUID(),
       track_id: 40,
       play_type: "play",
-      playback_started: true,
     };
     await request(app).post("/v1/plays/events").auth(jwtToken, { type: "bearer" }).send(body).expect(201);
 
@@ -114,7 +112,7 @@ describe("POST /v1/plays/events", () => {
       .values({ event_id: eventId, track_id: 40, user_id: 1, play_type: 0, source_type: "direct", playlist_id: null })
       .execute();
     const before = await db.selectFrom("track_plays").selectAll().where("track_id", "=", 40).execute();
-    const body = { event_id: eventId, track_id: 40, play_type: "play", playback_started: true };
+    const body = { event_id: eventId, track_id: 40, play_type: "play" };
     await request(app).post("/v1/plays/events").auth(jwtToken, { type: "bearer" }).send(body).expect(200);
     expect(await db.selectFrom("track_plays").selectAll().where("track_id", "=", 40).execute()).toEqual(before);
     await request(app)
@@ -128,7 +126,7 @@ describe("POST /v1/plays/events", () => {
     await request(app)
       .post("/v1/plays/events")
       .set("Authorization", "Bearer not-a-valid-token")
-      .send({ event_id: randomUUID(), track_id: 23, play_type: "play", playback_started: true })
+      .send({ event_id: randomUUID(), track_id: 23, play_type: "play" })
       .expect(401);
   });
 

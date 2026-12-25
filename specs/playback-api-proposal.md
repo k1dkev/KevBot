@@ -75,8 +75,7 @@ Content-Type: application/json
   "event_id": "24b0e317-d6ed-4ed8-9ab3-c995e9c6fcad",
   "track_id": 123,
   "play_type": "random",
-  "source": { "type": "playlist", "playlist_id": 42 },
-  "playback_started": true
+  "source": { "type": "playlist", "playlist_id": 42 }
 }
 ```
 

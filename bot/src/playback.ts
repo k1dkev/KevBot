@@ -106,7 +106,6 @@ export class PlaybackService {
       event_id: randomUUID(),
       track_id: trackId,
       play_type: kind,
-      playback_started: true as const,
       ...(source ? { source } : {}),
     };
     const response = await this.api.request(actorDiscordId, "/v1/plays/events", {

@@ -145,7 +145,7 @@ export function configFactory(): AppConfig {
       maxPasswordLength: 64,
       supportedTrackExtensions: [".mp3"],
       jwtTokenExpirationTime: "1h",
-      expectedDbVersion: "2.16.0",
+      expectedDbVersion: "2.17.0",
       acceptableIntegratedLoudnessBand: 2.5,
       acceptableDurationChangeInSeconds: 0.05,
       maxResultsPerPage: 100,

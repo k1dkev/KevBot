@@ -85,7 +85,7 @@ paths:
   /plays/events:
     post:
       summary: Report a successfully started playback idempotently.
-      description: Requires an authenticated browser user or delegated bot actor. Generate event_id once per attempted playback and reuse it for retries. Use a named play_type and, for random selection, forward the source returned by the random-pool endpoint. playlist_greeting requires a playlist source. Sequential playlist playback requires play_type playlist, a playlist source, and one playlist_session_id shared across the session. Track history/counters and the optional playlist-play record commit atomically. The API trusts the caller's playback_started assertion; it cannot prove that audio was audible.
+      description: Requires an authenticated browser user or delegated bot actor. Generate event_id once per attempted playback and reuse it for retries. Use a named play_type and, for random selection, forward the source returned by the random-pool endpoint. playlist_greeting requires a playlist source. Sequential playlist playback requires play_type playlist, a playlist source, and one playlist_session_id shared across the session. Track history/counters and the optional playlist-play record commit atomically. The report asserts playback started; the API cannot prove that audio was audible.
       security:
         - bearerAuth: []
       requestBody:
@@ -95,7 +95,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [event_id, track_id, play_type, playback_started]
+              required: [event_id, track_id, play_type]
               properties:
                 event_id:
                   type: string
@@ -129,9 +129,6 @@ paths:
                   type: string
                   format: uuid
                   description: Required for sequential playlist playback; reuse for every track in the session.
-                playback_started:
-                  type: boolean
-                  enum: [true]
       responses:
         "201":
           description: The first event report was recorded.

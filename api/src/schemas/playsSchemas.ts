@@ -19,7 +19,6 @@ export const playbackEventBodySchema = z
     track_id: z.number().int().positive(),
     play_type: z.enum(["play", "random", "greeting", "raid", "farewell", "playlist_greeting", "playlist"]),
     source: playbackSourceSchema.optional(),
-    playback_started: z.literal(true),
     playlist_session_id: z
       .string()
       .uuid()

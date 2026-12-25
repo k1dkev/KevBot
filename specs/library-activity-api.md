@@ -63,15 +63,14 @@ After the player enters Playing, report to POST /v1/plays/events. Create one
 UUID per playback attempt and reuse it for every retry. A browser may report
 with its valid user session token; the bot reports with its delegated actor
 token. Requests without a valid token are rejected. Every report requires
-playback_started: true.
+that playback started.
 
 ~~~json
 {
   "event_id": "24b0e317-d6ed-4ed8-9ab3-c995e9c6fcad",
   "track_id": 123,
   "play_type": "random",
-  "source": { "type": "playlist", "playlist_id": 42 },
-  "playback_started": true
+  "source": { "type": "playlist", "playlist_id": 42 }
 }
 ~~~
 
@@ -108,7 +107,7 @@ separately for retries because they cannot be reliably matched to old history.
 
 This replaces POST /v1/plays/tracks and POST /v1/plays/playlists/random. A
 UUID deduplicates retries; it is not proof that audio actually played. The API
-trusts the caller's playback_started assertion and cannot prove the audio was
+trusts the caller's report that playback started and cannot prove the audio was
 audible.
 
 ## Removed name-based behavior

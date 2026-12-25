@@ -87,7 +87,7 @@ test("exact playback resolves by exact name and reports only after the voice pla
   const report = calls.find((call) => call.path === "/v1/plays/events").options.json;
   assert.equal(report.track_id, 11);
   assert.equal(report.play_type, "play");
-  assert.equal(report.playback_started, true);
+  assert.equal("playback_started" in report, false);
   assert.match(report.event_id, /^[0-9a-f-]{36}$/);
   assert.equal(records.filter((record) => record.event === "playback.reported").length, 1);
 });

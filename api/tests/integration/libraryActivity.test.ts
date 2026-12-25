@@ -189,7 +189,6 @@ describe("idempotent playback reporting", () => {
       track_id: 23,
       play_type: "random",
       source: { type: "playlist", playlist_id: 55 },
-      playback_started: true,
     };
     const before = await db.selectFrom("track_plays").selectAll().where("track_id", "=", 23).execute();
     const responses = await Promise.all(Array.from({ length: 5 }, () => report(body)));
@@ -206,7 +205,7 @@ describe("idempotent playback reporting", () => {
     await report(body, otherActor).expect(409);
   });
   it("rejects invalid starts and bot-service-only credentials while accepting browser sessions", async () => {
-    const body = { event_id: randomUUID(), track_id: 23, play_type: "play", playback_started: true };
+    const body = { event_id: randomUUID(), track_id: 23, play_type: "play" };
     const count = async () =>
       Number(
         (
@@ -236,7 +235,6 @@ describe("idempotent playback reporting", () => {
       event_id: randomUUID(),
       track_id: eligibleId,
       play_type: "play",
-      playback_started: true,
     };
     const countsBefore = await db
       .selectFrom("track_play_counts")
@@ -265,7 +263,6 @@ describe("idempotent playback reporting", () => {
       play_type: "playlist",
       source: { type: "playlist", playlist_id: 55 },
       playlist_session_id: session,
-      playback_started: true,
     };
     const second = { ...first, event_id: randomUUID(), track_id: eligibleId };
     await report(first).expect(201);
@@ -286,7 +283,6 @@ describe("idempotent playback reporting", () => {
       track_id: eligibleId,
       play_type: "random",
       source: { type: "all_tracks" },
-      playback_started: true,
     };
     await report(body).expect(201);
     const stored = await db
