@@ -59,56 +59,33 @@ namespace.
 
 ## Playback reporting
 
-After the player enters Playing, report to POST /v1/plays/events. Create one
-UUID per playback attempt and reuse it for every retry. A browser may report
-with its valid user session token; the bot reports with its delegated actor
-token. Requests without a valid token are rejected. Every report requires
-that playback started.
+`POST /v1/plays/events` requires an authenticated user or delegated bot actor.
+Report each started track with an `event_id` UUID reused for retries:
 
-~~~json
+```json
 {
   "event_id": "24b0e317-d6ed-4ed8-9ab3-c995e9c6fcad",
   "track_id": 123,
   "play_type": "random",
-  "source": { "type": "playlist", "playlist_id": 42 }
+  "source": "playlist",
+  "playlist_id": 42
 }
-~~~
+```
 
-play_type is a descriptive string:
+`play_type` is `play`, `random`, `greeting`, `raid`, `farewell`, or `sequential`.
+Random plays require a source; a playlist source requires `playlist_id`. A
+playlist greeting or farewell uses `greeting` or `farewell` with that source.
+Random plays, greetings, and farewells from a playlist create a one-track session.
+Sequential plays require source `playlist`, `playlist_id`, and a client-generated
+`playlist_session_id` UUID shared across tracks in the session. Session IDs are
+not accepted for other types. Direct plays can omit the source.
 
-| API value | Stored play type | Meaning |
-| --- | ---: | --- |
-| play | 0 | Direct/manual play |
-| random | 1 | Track selected from a pool |
-| greeting | 2 | Direct-track greeting |
-| raid | 3 | Raid playback |
-| farewell | 4 | Direct-track farewell |
-| playlist_greeting | 5 | Track selected from a playlist greeting |
-| playlist | 6 | Track started during sequential playlist playback |
-
-Forward the exact source returned by random selection. random requires a
-source. playlist_greeting requires a playlist source. A playlist source is
-valid only for random, playlist_greeting, and playlist; non-playlist pool sources are
-valid only for random. Direct-track plays omit source.
-
-For sequential playback, use `play_type: "playlist"`, a playlist source, and a
-`playlist_session_id` UUID shared by every track in that listening session. Generate
-one `event_id` per track start and reuse it for retries. The first started track
-creates a playlist play; later tracks add track plays to that session. A session
-belongs to one user and one playlist.
-
-The first accepted report writes track_plays history and event identity,
-authenticated play counters, and (when the source is a playlist) playlist_plays
-in one transaction, returning 201. Existing anonymous history
-remains excluded from aggregated counts and rankings. An exact retry returns
-200 without incrementing history or counters. Reusing an event ID for a different actor,
-track, play type, or source returns 409. The track_plays table stores new identities. Legacy event identities are retained
-separately for retries because they cannot be reliably matched to old history.
-
-This replaces POST /v1/plays/tracks and POST /v1/plays/playlists/random. A
-UUID deduplicates retries; it is not proof that audio actually played. The API
-trusts the caller's report that playback started and cannot prove the audio was
-audible.
+The API writes one `track_play_events` row per started track and, for playlist
+playback, one `playlist_play_sessions` row per session. Count updates and
+history commit in one transaction. First reports return 201; exact retries
+return 200; reusing an event ID or session ID inconsistently returns 409.
+Imported v1 history remains unlinked where no reliable association exists.
+The API cannot independently prove the sound was audible.
 
 ## Removed name-based behavior
 

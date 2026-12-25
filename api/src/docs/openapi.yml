@@ -85,7 +85,7 @@ paths:
   /plays/events:
     post:
       summary: Report a successfully started playback idempotently.
-      description: Requires an authenticated browser user or delegated bot actor. Generate event_id once per attempted playback and reuse it for retries. Use a named play_type and, for random selection, forward the source returned by the random-pool endpoint. playlist_greeting requires a playlist source. Sequential playlist playback requires play_type playlist, a playlist source, and one playlist_session_id shared across the session. Track history/counters and the optional playlist-play record commit atomically. The report asserts playback started; the API cannot prove that audio was audible.
+      description: Requires an authenticated browser user or delegated bot actor. Reuse event_id for retries. Random plays require a source. Playlist sources require playlist_id. Sequential plays require source playlist and a shared playlist_session_id. For random plays, greetings, and farewells from a playlist, the API creates a one-track session. History and counts commit atomically.
       security:
         - bearerAuth: []
       requestBody:
@@ -105,26 +105,13 @@ paths:
                   minimum: 1
                 play_type:
                   type: string
-                  enum: [play, random, greeting, raid, farewell, playlist_greeting, playlist]
+                  enum: [play, random, greeting, raid, farewell, sequential]
                 source:
-                  oneOf:
-                    - type: object
-                      additionalProperties: false
-                      required: [type]
-                      properties:
-                        type:
-                          type: string
-                          enum: [all_tracks, most_played, my_uploads, play_history, upload_history]
-                    - type: object
-                      additionalProperties: false
-                      required: [type, playlist_id]
-                      properties:
-                        type:
-                          type: string
-                          enum: [playlist]
-                        playlist_id:
-                          type: integer
-                          minimum: 1
+                  type: string
+                  enum: [all_tracks, playlist, most_played, my_uploads, play_history, upload_history]
+                playlist_id:
+                  type: integer
+                  minimum: 1
                 playlist_session_id:
                   type: string
                   format: uuid

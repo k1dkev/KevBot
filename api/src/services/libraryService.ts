@@ -63,7 +63,7 @@ export function libraryServiceFactory(db: KevbotDb) {
 
   const historyQuery = () =>
     db
-      .selectFrom("track_plays as e")
+      .selectFrom("track_play_events as e")
       .leftJoin("tracks as t", "t.id", "e.track_id")
       .select([
         "e.id as event_id",

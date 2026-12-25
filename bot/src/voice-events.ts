@@ -80,7 +80,7 @@ export class AutomaticVoiceEvents {
           });
         } else if (greeting!.greeting_playlist_id !== null) {
           await this.playback.play({
-            kind: "playlist_greeting",
+            kind: "greeting",
             actorDiscordId: userId,
             guildId,
             voiceChannelId: targetChannelId,

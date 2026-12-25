@@ -106,10 +106,8 @@ test("random playlist selection sends typed source IDs and preserves selected so
   );
   const random = calls.find((call) => call.path === "/v1/library/pools/random");
   assert.deepEqual(random.options.query, { source: "playlist", playlist_id: 42, limit: undefined });
-  assert.deepEqual(calls.find((call) => call.path === "/v1/plays/events").options.json.source, {
-    type: "playlist",
-    playlist_id: 42,
-  });
+  assert.equal(calls.find((call) => call.path === "/v1/plays/events").options.json.source, "playlist");
+  assert.equal(calls.find((call) => call.path === "/v1/plays/events").options.json.playlist_id, 42);
   assert.equal(voice.calls[0].target.channelId, "voice-1");
 });
 
@@ -128,15 +126,16 @@ test("playlist greetings use typed playlist selection and preserve the selected 
   const voice = fakeVoice();
   const { log } = logs();
   const service = new PlaybackService(api, voice, log);
-  await service.play(direct({ kind: "playlist_greeting", trackName: undefined, playlistId: 42 }));
+  await service.play(direct({ kind: "greeting", trackName: undefined, playlistId: 42 }));
   const selection = calls.find((call) => call.path === "/v1/library/pools/random");
   assert.deepEqual(selection.options.query, { source: "playlist", playlist_id: 42, limit: undefined });
   const report = calls.find((call) => call.path === "/v1/plays/events").options.json;
-  assert.equal(report.play_type, "playlist_greeting");
-  assert.deepEqual(report.source, { type: "playlist", playlist_id: 42 });
+  assert.equal(report.play_type, "greeting");
+  assert.equal(report.source, "playlist");
+  assert.equal(report.playlist_id, 42);
 });
 
-test("playlist farewells select only eligible clips and report farewell without a greeting source", async () => {
+test("playlist farewells select eligible clips and report their playlist source", async () => {
   const { api, calls } = fakeApi();
   const voice = fakeVoice();
   const { log } = logs();
@@ -151,7 +150,8 @@ test("playlist farewells select only eligible clips and report farewell without 
   });
   const report = calls.find((call) => call.path === "/v1/plays/events").options.json;
   assert.equal(report.play_type, "farewell");
-  assert.equal(report.source, undefined);
+  assert.equal(report.source, "playlist");
+  assert.equal(report.playlist_id, 42);
 });
 
 test("raid uses the numbered target and records raid, while manual playback is exclusive per guild", async () => {

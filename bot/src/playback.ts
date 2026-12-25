@@ -36,7 +36,7 @@ const playbackReportSchema = z.object({ event_id: z.string().uuid(), duplicate: 
 
 export type NamedPoolSource = "all_tracks" | "most_played" | "my_uploads" | "play_history" | "upload_history";
 export type PlaybackPool = { type: NamedPoolSource } | { type: "playlist"; name: string };
-export type PlaybackKind = "play" | "random" | "raid" | "greeting" | "playlist_greeting" | "farewell";
+export type PlaybackKind = "play" | "random" | "raid" | "greeting" | "farewell";
 
 export class PlaybackError extends Error {
   constructor(
@@ -106,7 +106,9 @@ export class PlaybackService {
       event_id: randomUUID(),
       track_id: trackId,
       play_type: kind,
-      ...(source ? { source } : {}),
+      ...(source
+        ? { source: source.type, ...(source.type === "playlist" ? { playlist_id: source.playlist_id } : {}) }
+        : {}),
     };
     const response = await this.api.request(actorDiscordId, "/v1/plays/events", {
       method: "POST",
@@ -136,7 +138,7 @@ export class PlaybackService {
       let source: z.infer<typeof sourceSchema> | undefined;
       const selectFromPool =
         request.kind === "random" ||
-        request.kind === "playlist_greeting" ||
+        (request.kind === "greeting" && request.playlistId !== undefined) ||
         (request.kind === "farewell" && request.playlistId !== undefined);
       if (selectFromPool) {
         const selection = await this.api.request(request.actorDiscordId, "/v1/library/pools/random", {
@@ -147,7 +149,7 @@ export class PlaybackService {
           schema: randomSchema,
         });
         track = await this.trackById(request.actorDiscordId, selection.track_id);
-        if (request.kind !== "farewell") source = selection.source;
+        source = selection.source;
       } else {
         if (request.trackId !== undefined) {
           track = await this.trackById(request.actorDiscordId, request.trackId);

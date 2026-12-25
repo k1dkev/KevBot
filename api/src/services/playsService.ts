@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { KevbotDb } from "../db/connection";
 import { TracksService } from "./tracksService";
 import { Transaction } from "kysely";
@@ -22,8 +23,7 @@ export const PLAYBACK_KIND_TO_TYPE = {
   greeting: PLAY_TYPE.GREETING,
   raid: PLAY_TYPE.RAID,
   farewell: PLAY_TYPE.FAREWELL,
-  playlist_greeting: PLAY_TYPE.PLAYLIST_GREETING,
-  playlist: PLAY_TYPE.PLAYLIST,
+  sequential: PLAY_TYPE.PLAYLIST,
 } as const;
 
 export type PlaybackKind = keyof typeof PLAYBACK_KIND_TO_TYPE;
@@ -42,17 +42,17 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
     play_type: PlayType,
     user_id: number,
     event: PlaybackEvent,
+    sessionId: number | null,
   ) => {
     await trx
-      .insertInto("track_plays")
+      .insertInto("track_play_events")
       .values({
         track_id,
         play_type,
         user_id,
         event_id: event.event_id,
         source_type: event.source_type,
-        playlist_id: event.playlist_id ?? null,
-        playlist_session_id: event.playlist_session_id ?? null,
+        playlist_session_id: sessionId,
       })
       .execute();
 
@@ -103,18 +103,21 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
     playlist_session_id?: string;
   }
   const reportPlayback = async (event: PlaybackEvent, userId: number) => {
-    const checkPrior = (
-      prior:
-        | {
-            user_id: number | null;
-            track_id: number;
-            play_type: number;
-            source_type: string | null;
-            playlist_id: number | null;
-            playlist_session_id?: string | null;
-          }
-        | undefined,
-    ) => {
+    const findPrior = async () =>
+      db
+        .selectFrom("track_play_events as event")
+        .leftJoin("playlist_play_sessions as session", "session.id", "event.playlist_session_id")
+        .select([
+          "event.user_id",
+          "event.track_id",
+          "event.play_type",
+          "event.source_type",
+          "session.playlist_id",
+          "session.session_id as session_uuid",
+        ])
+        .where("event.event_id", "=", event.event_id)
+        .executeTakeFirst();
+    const checkPrior = (prior: Awaited<ReturnType<typeof findPrior>>) => {
       if (
         !prior ||
         prior.user_id !== userId ||
@@ -122,25 +125,10 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
         prior.play_type !== event.play_type ||
         prior.source_type !== event.source_type ||
         prior.playlist_id !== (event.playlist_id ?? null) ||
-        (prior.playlist_session_id ?? null) !== (event.playlist_session_id ?? null)
+        (event.play_type === PLAY_TYPE.PLAYLIST && prior.session_uuid !== event.playlist_session_id)
       )
         throw Boom.conflict("Playback event identity was already used for a different report");
       return { event_id: event.event_id, duplicate: true };
-    };
-    const findPrior = async () => {
-      const current = await db
-        .selectFrom("track_plays")
-        .selectAll()
-        .where("event_id", "=", event.event_id)
-        .executeTakeFirst();
-      return (
-        current ??
-        (await db
-          .selectFrom("legacy_playback_events")
-          .selectAll()
-          .where("event_id", "=", event.event_id)
-          .executeTakeFirst())
-      );
     };
     const prior = await findPrior();
     if (prior) return checkPrior(prior);
@@ -150,8 +138,6 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
         if (track.deleted_at) throw Boom.notFound("Track not found");
         if (event.play_type === PLAY_TYPE.FAREWELL && track.duration >= 4)
           throw Boom.badRequest("Farewell duration must be less than 4 seconds");
-        if (event.play_type === PLAY_TYPE.PLAYLIST_GREETING && event.playlist_id === undefined)
-          throw Boom.badRequest("Playlist greeting requires a playlist selection");
         if (event.playlist_id !== undefined) {
           const playlist = await trx
             .selectFrom("playlists")
@@ -160,12 +146,6 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
             .where("deleted_at", "is", null)
             .executeTakeFirst();
           if (!playlist) throw Boom.notFound("Playlist not found");
-          if (
-            event.play_type !== PLAY_TYPE.PLAY_RANDOM &&
-            event.play_type !== PLAY_TYPE.PLAYLIST_GREETING &&
-            event.play_type !== PLAY_TYPE.PLAYLIST
-          )
-            throw Boom.badRequest("Only random and playlist-greeting events may report a playlist selection");
           const member = await trx
             .selectFrom("playlist_tracks")
             .select("track_id")
@@ -174,28 +154,24 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
             .executeTakeFirst();
           if (!member) throw Boom.badRequest("Track is not a member of the selected playlist");
         }
+        let sessionId: number | null = null;
         if (event.playlist_id !== undefined) {
-          if (event.playlist_session_id) {
-            await trx
-              .insertInto("playlist_plays")
-              .values({ playlist_id: event.playlist_id, user_id: userId, session_id: event.playlist_session_id })
-              .onDuplicateKeyUpdate({ session_id: event.playlist_session_id })
-              .execute();
-            const session = await trx
-              .selectFrom("playlist_plays")
-              .selectAll()
-              .where("session_id", "=", event.playlist_session_id)
-              .executeTakeFirstOrThrow();
-            if (session.playlist_id !== event.playlist_id || session.user_id !== userId)
-              throw Boom.conflict("Playlist session belongs to a different playlist or user");
-          } else {
-            await trx
-              .insertInto("playlist_plays")
-              .values({ playlist_id: event.playlist_id, user_id: userId })
-              .execute();
-          }
+          const sessionUuid = event.playlist_session_id ?? randomUUID();
+          await trx
+            .insertInto("playlist_play_sessions")
+            .values({ playlist_id: event.playlist_id, user_id: userId, session_id: sessionUuid })
+            .onDuplicateKeyUpdate({ session_id: sessionUuid })
+            .execute();
+          const session = await trx
+            .selectFrom("playlist_play_sessions")
+            .selectAll()
+            .where("session_id", "=", sessionUuid)
+            .executeTakeFirstOrThrow();
+          if (session.playlist_id !== event.playlist_id || session.user_id !== userId)
+            throw Boom.conflict("Playlist session belongs to a different playlist or user");
+          sessionId = session.id;
         }
-        await recordTrackPlay(trx, event.track_id, event.play_type, userId, event);
+        await recordTrackPlay(trx, event.track_id, event.play_type, userId, event, sessionId);
       });
       return { event_id: event.event_id, duplicate: false };
     } catch (error) {

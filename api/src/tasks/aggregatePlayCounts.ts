@@ -15,9 +15,9 @@ export const aggregatePlayCounts = async (db: KevbotDb) =>
     log.debug({}, "aggregation.started");
     try {
       const result = await db.transaction().execute(async (trx) => {
-        // Aggregate play counts from track_plays
+        // Aggregate play counts from track_play_events
         const aggregatedPlayCountsByType = await trx
-          .selectFrom("track_plays")
+          .selectFrom("track_play_events")
           .select(["track_id", "play_type"])
           .select((eb) => eb.fn.count("id").as("count"))
           .where("user_id", "is not", null)

@@ -3,18 +3,17 @@ import type { AuthorizationRole } from "../authorization/roles";
 
 export interface Database {
   schema_version: SchemaVersionTable;
-  playlist_plays: PlaylistPlaysTable;
+  playlist_play_sessions: PlaylistPlaysTable;
   playlists: PlaylistsTable;
   playlist_tracks: PlaylistTracksTable;
   track_play_counts: TrackPlayCountsTable;
-  track_plays: TrackPlaysTable;
+  track_play_events: TrackPlaysTable;
   track_play_type_counts: TrackPlayTypeCountsTable;
   tracks: TracksTable;
   user_farewells: UserFarewellsTable;
   user_greetings: UserGreetingsTable;
   users: UsersTable;
   sessions: SessionsTable;
-  legacy_playback_events: PlaybackEventsTable;
   authorization_state: AuthorizationStateTable;
 }
 
@@ -32,7 +31,7 @@ export interface PlaylistPlaysTable {
   session_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<number>;
   playlist_id: number;
-  played_at: Generated<Date>;
+  started_at: Generated<Date>;
   user_id: number | null;
 }
 export type PlaylistPlay = Selectable<PlaylistPlaysTable>;
@@ -74,8 +73,7 @@ export type TrackPlayCountUpdate = Updateable<TrackPlayCountsTable>;
 export interface TrackPlaysTable {
   event_id: ColumnType<string | null, string | null | undefined, string | null>;
   source_type: ColumnType<string | null, string | null | undefined, string | null>;
-  playlist_id: ColumnType<number | null, number | null | undefined, number | null>;
-  playlist_session_id: ColumnType<string | null, string | null | undefined, string | null>;
+  playlist_session_id: ColumnType<number | null, number | null | undefined, number | null>;
   id: Generated<number>;
   track_id: number;
   played_at: Generated<Date>;
@@ -159,16 +157,6 @@ export interface SessionsTable {
 export type Session = Selectable<SessionsTable>;
 export type NewSession = Insertable<SessionsTable>;
 export type SessionUpdate = Updateable<SessionsTable>;
-
-export interface PlaybackEventsTable {
-  event_id: string;
-  user_id: number | null;
-  track_id: number;
-  play_type: number;
-  source_type: string;
-  playlist_id: number | null;
-  created_at: Generated<Date>;
-}
 
 export interface AuthorizationStateTable {
   id: 1;

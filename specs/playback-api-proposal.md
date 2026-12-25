@@ -4,7 +4,7 @@ Status: proposed v2 contract, implemented in part by #175 and #186.
 
 ## Design boundary
 
-The API selects library content and records completed playback. The Discord bot
+The API selects library content and records playback when it starts. The Discord bot
 owns command parsing, voice-channel targeting, and audio playback. The API must
 not ask the bot to play audio or infer an operation from a track/playlist name.
 
@@ -48,10 +48,9 @@ identity:
 | `play_type` | Track selection | `source` |
 | --- | --- | --- |
 | `play` | Exact track selected by `p` | Omitted |
-| `random` | Result from the random pool endpoint | Required; forward its response unchanged |
-| `greeting` | Actor's configured greeting track | Omitted |
-| `playlist_greeting` | Random eligible track from the actor's configured greeting playlist | Required; `{ "type": "playlist", "playlist_id": id }` |
-| `farewell` | Actor's configured farewell track | Omitted |
+| `random` | Result from the random pool endpoint | Required; use its type and optional playlist ID |
+| `greeting` | Actor's configured greeting track or playlist | Omitted for a track; playlist source and ID for a playlist |
+| `farewell` | Actor's configured farewell track or playlist | Omitted for a track; playlist source and ID for a playlist |
 | `raid` | Exact track selected for the targeted voice-channel member | Omitted |
 
 Greeting and farewell configuration continues to use the user preference
@@ -75,15 +74,15 @@ Content-Type: application/json
   "event_id": "24b0e317-d6ed-4ed8-9ab3-c995e9c6fcad",
   "track_id": 123,
   "play_type": "random",
-  "source": { "type": "playlist", "playlist_id": 42 }
+  "source": "playlist",
+  "playlist_id": 42
 }
 ```
 
 Generate one UUID per playback attempt and reuse it on retries. A first report
 returns `201`; an identical retry returns `200` without recording a second
 play. Reusing the ID for a different actor, track, kind, or source returns
-`409`. Failed playback is not reported. The event ledger, track history and
-counters, and applicable playlist history are committed atomically.
+`409`. Failed playback is not reported. Track events, counts, and applicable playlist sessions are committed atomically.
 
 The endpoint records a fact; it is not a playback command. The bot remains
 responsible for reporting only after `Playing`, and the API validates the
