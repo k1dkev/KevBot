@@ -23,8 +23,8 @@ test("reports playback once after it starts, not when paused and resumed", async
     track_id: expect.any(Number),
     event_id: expect.any(String),
     play_type: "play",
-    playback_started: true,
   });
+  expect(events[0]).not.toHaveProperty("playback_started");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
