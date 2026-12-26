@@ -70,6 +70,7 @@ export function libraryServiceFactory(db: KevbotDb) {
         "e.track_id",
         "e.played_at",
         "e.play_type",
+        "e.origin",
         "e.user_id as actor_id",
         "t.name",
         "t.duration",

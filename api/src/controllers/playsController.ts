@@ -8,7 +8,11 @@ export function playsControllerFactory(playsService: PlaysService) {
   const reportPlayback = async (req: Request, res: Response) => {
     const user = getAuthenticatedUser(req);
     const event = playsSchemas.playbackEventBodySchema.parse(req.body);
-    const result = await playsService.reportPlayback(event, user.id);
+    const result = await playsService.reportPlayback(
+      event,
+      user.id,
+      user.role === "bot" ? "discord_bot" : "user_session",
+    );
     res.status(result.duplicate ? StatusCodes.OK : StatusCodes.CREATED).json(result);
   };
 

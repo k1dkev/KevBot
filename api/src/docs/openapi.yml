@@ -8,7 +8,7 @@ paths:
   /library/pools:
     get:
       summary: List entries from an explicitly typed library source.
-      description: Pagination defaults to 25 entries (maximum 100). Playlist sources use playlist_id, never a playlist name. all_tracks and my_uploads can be paged through in full. play_history preserves repeated events; unavailable references remain visible with an explanation. my_uploads requires a resolved actor.
+      description: Pagination defaults to 25 entries (maximum 100). Playlist sources use playlist_id, never a playlist name. all_tracks and my_uploads can be paged through in full. play_history preserves repeated events and includes origin (discord_bot, user_session, or unknown); unavailable references remain visible with an explanation. my_uploads requires a resolved actor.
       parameters:
         - in: query
           name: source
@@ -85,7 +85,7 @@ paths:
   /plays/events:
     post:
       summary: Report a successfully started playback idempotently.
-      description: Requires an authenticated browser user or delegated bot actor. Reuse event_id for retries. Random plays require a source. Playlist sources require playlist_id. Sequential plays require source playlist and a shared playlist_session_id. For random plays, greetings, and farewells from a playlist, the API creates a one-track session. History and counts commit atomically.
+      description: Requires an authenticated browser user or delegated bot actor. Reuse event_id for retries. Random plays require a source. Playlist sources require playlist_id. Sequential plays require source playlist and a shared playlist_session_id. For random plays, greetings, and farewells from a playlist, the API creates a one-track session. History and counts commit atomically. Origin is derived from authentication rather than accepted from the caller.
       security:
         - bearerAuth: []
       requestBody:

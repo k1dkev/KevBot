@@ -197,9 +197,11 @@ describe("idempotent playback reporting", () => {
     expect(responses.filter((r) => r.status === 200)).toHaveLength(4);
     const events = await db.selectFrom("track_play_events").selectAll().where("track_id", "=", 23).execute();
     expect(events).toHaveLength(before.length + 1);
-    expect(
-      await db.selectFrom("playlist_play_sessions").selectAll().where("playlist_id", "=", 55).execute(),
-    ).toHaveLength(1);
+    expect(events.find((event) => event.event_id === body.event_id)?.origin).toBe("discord_bot");
+    const sessions = await db.selectFrom("playlist_play_sessions").selectAll().where("playlist_id", "=", 55).execute();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].origin).toBe("discord_bot");
+    await report(body, browser).expect(409);
     expect(
       (await db.selectFrom("track_play_counts").selectAll().where("track_id", "=", 23).executeTakeFirstOrThrow())
         .raw_total_play_count,
@@ -259,8 +261,17 @@ describe("idempotent playback reporting", () => {
     expect(
       await db.selectFrom("track_play_counts").selectAll().where("track_id", "=", eligibleId).executeTakeFirst(),
     ).toEqual(countsBefore);
+    await report({ ...body, origin: "discord_bot" }, browser).expect(400);
     await report(body, browser).expect(201);
     await report(body, browser).expect(200);
+    const event = await db
+      .selectFrom("track_play_events")
+      .selectAll()
+      .where("event_id", "=", body.event_id)
+      .executeTakeFirstOrThrow();
+    expect(event.origin).toBe("user_session");
+    const history = await list("play_history", "&limit=1").expect(200);
+    expect(history.body.data[0].origin).toBe("user_session");
   });
   it("records a sequential playlist session once and each track once", async () => {
     const session = randomUUID();
@@ -289,6 +300,7 @@ describe("idempotent playback reporting", () => {
         .execute(),
     ).toHaveLength(2);
     await report({ ...first, event_id: randomUUID() }, otherActor).expect(409);
+    await report({ ...first, event_id: randomUUID() }, browser).expect(409);
     await report({ ...first, event_id: randomUUID(), playlist_session_id: undefined }).expect(400);
   });
   it("records greetings and farewells from playlists as one-track sessions", async () => {
