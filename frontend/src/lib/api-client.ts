@@ -250,10 +250,32 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     return doFetch<UnifiedSearchResponse>("/v1/search", undefined, query);
   }
 
+  async function reportPlay(trackId: number, eventId: string): Promise<unknown> {
+    const send = () =>
+      doFetch<unknown>("/v1/plays/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event_id: eventId, track_id: trackId, play_type: "play" }),
+      });
+    try {
+      return await send();
+    } catch (error) {
+      if (
+        !(error instanceof SharedApiError) ||
+        (error.kind !== "timeout" &&
+          !(error.kind === "unavailable" && (error.status === undefined || error.status >= 500)))
+      ) {
+        throw error;
+      }
+      return send();
+    }
+  }
+
   return {
     baseUrl,
     authEvents,
     auth: { exchangeDiscordCode, logout, fetchMe },
+    plays: { report: reportPlay },
     audio: {
       normalize: (file: File, signal?: AbortSignal) => {
         const body = new FormData();
