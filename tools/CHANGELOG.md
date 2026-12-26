@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0](https://github.com/k1dkev/KevBot/compare/tools-v1.1.1...tools-v1.2.0) (2026-12-26)
+
+
+### Features
+
+* add local stack commands ([#225](https://github.com/k1dkev/KevBot/issues/225)) ([ff51c74](https://github.com/k1dkev/KevBot/commit/ff51c74533f722f1c88869b55eb563225beb57e1))
+* **frontend:** sign in as a local dataset user ([#230](https://github.com/k1dkev/KevBot/issues/230)) ([e8d08e7](https://github.com/k1dkev/KevBot/commit/e8d08e730c4fc4ae24d7dc861e72948b5d19b84e))
+* manage named local datasets ([#226](https://github.com/k1dkev/KevBot/issues/226)) ([772d222](https://github.com/k1dkev/KevBot/commit/772d222eed543e475c5b95fc3b89fd32bca01533))
+* **tools:** add safe migration logging and run diagnostics ([#171](https://github.com/k1dkev/KevBot/issues/171)) ([f8571ea](https://github.com/k1dkev/KevBot/commit/f8571eac743bd0f72cc29857ca6d694b117aaf90))
+
+
+### Bug Fixes
+
+* **tools:** honor local stack ports from env file ([#233](https://github.com/k1dkev/KevBot/issues/233)) ([25110c5](https://github.com/k1dkev/KevBot/commit/25110c53dcacbddd85781edde4ac6971a8346a72))
+* **tools:** repair migration execution and failure reporting ([#156](https://github.com/k1dkev/KevBot/issues/156)) ([b35abcf](https://github.com/k1dkev/KevBot/commit/b35abcfc083833ea8cd63c56efeaa72aa89e2932))
+
 ## [1.1.1](https://github.com/Kunedawg/KevBot/compare/tools-v1.1.0...tools-v1.1.1) (2025-12-31)
 
 
