@@ -368,6 +368,18 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
         doFetch<GreetingResponse>(`/v1/users/${encodeURIComponent(String(id))}/greeting`),
       farewell: (id: number | string) =>
         doFetch<FarewellResponse>(`/v1/users/${encodeURIComponent(String(id))}/farewell`),
+      setGreeting: (trackId: number | null, playlistId: number | null) =>
+        doFetch<GreetingResponse>("/v1/users/@me/greeting", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ greeting_track_id: trackId, greeting_playlist_id: playlistId }),
+        }),
+      setFarewell: (trackId: number | null, playlistId: number | null) =>
+        doFetch<FarewellResponse>("/v1/users/@me/farewell", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ farewell_track_id: trackId, farewell_playlist_id: playlistId }),
+        }),
     },
     search: { unified: unifiedSearch },
     fetch: doFetch,
