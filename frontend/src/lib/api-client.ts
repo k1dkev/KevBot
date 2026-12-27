@@ -329,6 +329,38 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     playlists: {
       fetch: fetchPlaylists,
       get: (id: number | string) => doFetch<ApiPlaylist>(`/v1/playlists/${encodeURIComponent(String(id))}`),
+      create: (name: string) =>
+        doFetch<ApiPlaylist>("/v1/playlists", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        }),
+      rename: (id: number, name: string) =>
+        doFetch<ApiPlaylist>(`/v1/playlists/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        }),
+      delete: (id: number) => doFetch<ApiPlaylist>(`/v1/playlists/${id}`, { method: "DELETE" }),
+      restore: (id: number, name?: string) =>
+        doFetch<ApiPlaylist>(`/v1/playlists/${id}/restore`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(name ? { name } : {}),
+        }),
+      tracks: (id: number) => doFetch<ApiTrack[]>(`/v1/playlists/${id}/tracks`),
+      addTracks: (id: number, trackIds: number[]) =>
+        doFetch<unknown>(`/v1/playlists/${id}/tracks`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ track_ids: trackIds }),
+        }),
+      removeTracks: (id: number, trackIds: number[]) =>
+        doFetch<unknown>(`/v1/playlists/${id}/tracks`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ track_ids: trackIds }),
+        }),
     },
     users: {
       fetch: (id: number | string) => doFetch<ApiUser>(`/v1/users/${encodeURIComponent(String(id))}`),
