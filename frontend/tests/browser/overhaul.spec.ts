@@ -121,8 +121,8 @@ test("keyboard playback and seeking work without hover; placeholders are honest"
   const before = Number(await seek.inputValue());
   await seek.press("ArrowRight");
   await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThan(before);
-  await expect(page.getByRole("button", { name: "Shuffle unavailable" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Repeat unavailable" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Shuffle", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Repeat: off" })).toBeEnabled();
   await page.goto("/user/1");
   await expect(page.getByText("smokeuser", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("9,000", { exact: true })).toHaveCount(0);
