@@ -22,6 +22,9 @@ export type {
   TrackFetchParams,
 } from "@kevbot/api-client";
 
+export type AuthorizationRole = "user" | "moderator" | "admin";
+export type AdminUser = ApiUser & { authorization_role: AuthorizationRole };
+
 export type FetchLike = typeof fetch;
 
 export interface AuthStore {
@@ -379,6 +382,15 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ farewell_track_id: trackId, farewell_playlist_id: playlistId }),
+        }),
+    },
+    admin: {
+      users: () => doFetch<AdminUser[]>("/v1/admin/users"),
+      setRole: (id: number, role: AuthorizationRole) =>
+        doFetch<AdminUser>(`/v1/admin/users/${id}/role`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role }),
         }),
     },
     search: { unified: unifiedSearch },

@@ -40,6 +40,21 @@ export function SideBar() {
   const { setSelectedPlaylist, clearSelectedPlaylist } = useLibraryFilters();
 
   const [playlists, setPlaylists] = useState<ApiPlaylist[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setIsAdmin(false);
+    if (user)
+      void api.admin
+        .users()
+        .then(() => {
+          if (active) setIsAdmin(true);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -123,6 +138,11 @@ export function SideBar() {
       <SbItem active={pathname === "/settings/sounds"} onClick={() => router.push("/settings/sounds")}>
         Greeting and farewell
       </SbItem>
+      {isAdmin && (
+        <SbItem active={pathname === "/admin"} onClick={() => router.push("/admin")}>
+          Admin
+        </SbItem>
+      )}
       <SbItem disabled title="Coming soon">
         My Play History
       </SbItem>
