@@ -64,6 +64,11 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (url.pathname === "/health") return json({ ok: true });
+  if (
+    (url.pathname === "/v1/users/1" || url.pathname === "/v1/playlists/10") &&
+    req.headers.authorization !== `Bearer ${token}`
+  )
+    return json({ error: "Unauthorized" }, 401);
   if (url.pathname === "/v1/auth/refresh" || url.pathname === "/v1/auth/discord-exchange") {
     res.setHeader("Set-Cookie", "kevbot_stream_access=fixture; Path=/v1/tracks; HttpOnly; SameSite=Lax");
     return json({ access_token: token, expires_in: 3600, token_type: "Bearer", user: { id: 1 } });
