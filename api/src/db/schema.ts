@@ -27,7 +27,10 @@ export type SchemaVersion = Selectable<SchemaVersionTable>;
 export type NewSchemaVersion = Insertable<SchemaVersionTable>;
 export type SchemaVersionUpdate = Updateable<SchemaVersionTable>;
 
+export type PlayOrigin = "discord_bot" | "user_session" | "unknown";
+
 export interface PlaylistPlaysTable {
+  origin: Generated<PlayOrigin>;
   session_id: ColumnType<string | null, string | null | undefined, string | null>;
   id: Generated<number>;
   playlist_id: number;
@@ -71,6 +74,7 @@ export type NewTrackPlayCount = Insertable<TrackPlayCountsTable>;
 export type TrackPlayCountUpdate = Updateable<TrackPlayCountsTable>;
 
 export interface TrackPlaysTable {
+  origin: Generated<PlayOrigin>;
   event_id: ColumnType<string | null, string | null | undefined, string | null>;
   source_type: ColumnType<string | null, string | null | undefined, string | null>;
   playlist_session_id: ColumnType<number | null, number | null | undefined, number | null>;

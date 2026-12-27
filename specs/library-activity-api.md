@@ -87,6 +87,13 @@ return 200; reusing an event ID or session ID inconsistently returns 409.
 Imported v1 history remains unlinked where no reliable association exists.
 The API cannot independently prove the sound was audible.
 
+Track events and playlist sessions record `origin` from authentication: `discord_bot`
+for a delegated bot actor and `user_session` for a user access token. A user token
+can also be used by a non-browser client, so `user_session` does not prove a web
+browser was used. Play-history responses include the origin. Imported v1 rows are
+backfilled as `discord_bot`; pre-existing v2 rows without reliable attribution use
+`unknown`. Callers cannot provide or override the origin.
+
 ## Removed name-based behavior
 
 There is no /library/pools/{name} route. Old command words such as mostplayed,

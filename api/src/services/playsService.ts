@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { KevbotDb } from "../db/connection";
 import { TracksService } from "./tracksService";
 import { Transaction } from "kysely";
-import { Database } from "../db/schema";
+import { Database, PlayOrigin } from "../db/schema";
 import * as Boom from "@hapi/boom";
 
 export const PLAY_TYPE = {
@@ -43,6 +43,7 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
     user_id: number,
     event: PlaybackEvent,
     sessionId: number | null,
+    origin: PlayOrigin,
   ) => {
     await trx
       .insertInto("track_play_events")
@@ -50,6 +51,7 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
         track_id,
         play_type,
         user_id,
+        origin,
         event_id: event.event_id,
         source_type: event.source_type,
         playlist_session_id: sessionId,
@@ -102,13 +104,14 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
     playlist_id?: number;
     playlist_session_id?: string;
   }
-  const reportPlayback = async (event: PlaybackEvent, userId: number) => {
+  const reportPlayback = async (event: PlaybackEvent, userId: number, origin: PlayOrigin) => {
     const findPrior = async () =>
       db
         .selectFrom("track_play_events as event")
         .leftJoin("playlist_play_sessions as session", "session.id", "event.playlist_session_id")
         .select([
           "event.user_id",
+          "event.origin",
           "event.track_id",
           "event.play_type",
           "event.source_type",
@@ -121,6 +124,7 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
       if (
         !prior ||
         prior.user_id !== userId ||
+        prior.origin !== origin ||
         prior.track_id !== event.track_id ||
         prior.play_type !== event.play_type ||
         prior.source_type !== event.source_type ||
@@ -159,7 +163,7 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
           const sessionUuid = event.playlist_session_id ?? randomUUID();
           await trx
             .insertInto("playlist_play_sessions")
-            .values({ playlist_id: event.playlist_id, user_id: userId, session_id: sessionUuid })
+            .values({ playlist_id: event.playlist_id, user_id: userId, session_id: sessionUuid, origin })
             .onDuplicateKeyUpdate({ session_id: sessionUuid })
             .execute();
           const session = await trx
@@ -167,11 +171,11 @@ export function playsServiceFactory(db: KevbotDb, tracksService: TracksService) 
             .selectAll()
             .where("session_id", "=", sessionUuid)
             .executeTakeFirstOrThrow();
-          if (session.playlist_id !== event.playlist_id || session.user_id !== userId)
+          if (session.playlist_id !== event.playlist_id || session.user_id !== userId || session.origin !== origin)
             throw Boom.conflict("Playlist session belongs to a different playlist or user");
           sessionId = session.id;
         }
-        await recordTrackPlay(trx, event.track_id, event.play_type, userId, event, sessionId);
+        await recordTrackPlay(trx, event.track_id, event.play_type, userId, event, sessionId, origin);
       });
       return { event_id: event.event_id, duplicate: false };
     } catch (error) {
