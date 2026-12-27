@@ -1,3 +1,4 @@
+import { computeAccessToken } from "../../src/services/authService";
 import request from "supertest";
 import { appFactory } from "../../src/app";
 import { seedUsers } from "../seeds/seedUsers";
@@ -17,6 +18,8 @@ const AUTH_USER_ID = 1;
 
 let db: Kysely<Database>;
 let app: Express;
+let readToken: string;
+const getRead = (url: string) => request(app).get(url).auth(readToken, { type: "bearer" });
 
 beforeAll(async () => {
   // TODO: improve management of environment variables
@@ -31,6 +34,7 @@ beforeAll(async () => {
   process.env.DISCORD_OAUTH2_CLIENT_ID = "dummy";
   process.env.DISCORD_OAUTH2_CLIENT_SECRET = "dummy";
   const { config, secrets } = configFactory();
+  readToken = computeAccessToken(config, secrets, "user", 1).accessToken;
   const dummyTracksBucket = {} as Bucket;
   db = dbFactory(secrets.DB_CONNECTION_STRING);
   app = appFactory(config, secrets, db, dummyTracksBucket);
@@ -46,7 +50,7 @@ afterAll(async () => {
 
 describe("GET /v1/users", () => {
   it("should return 200 and a list of users.", async () => {
-    const res = await request(app).get("/v1/users");
+    const res = await getRead("/v1/users");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -69,7 +73,7 @@ describe("GET /v1/users", () => {
   });
 
   it("should return 200 and a filtered list of users based on discord_id.", async () => {
-    const res = await request(app).get("/v1/users?discord_id=135319472041781248");
+    const res = await getRead("/v1/users?discord_id=135319472041781248");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -84,7 +88,7 @@ describe("GET /v1/users", () => {
   });
 
   it("should return 200 and a filtered list of users based on discord_username.", async () => {
-    const res = await request(app).get("/v1/users?discord_username=discord_seed_user");
+    const res = await getRead("/v1/users?discord_username=discord_seed_user");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -99,7 +103,7 @@ describe("GET /v1/users", () => {
   });
 
   it("should return 200 and a filtered list of users when both filters are provided.", async () => {
-    const res = await request(app).get("/v1/users?discord_id=123711472041781240&discord_username=mr_anderson");
+    const res = await getRead("/v1/users?discord_id=123711472041781240&discord_username=mr_anderson");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -114,13 +118,13 @@ describe("GET /v1/users", () => {
   });
 
   it("should return 200 and an empty list of users when the discord_username does not exist.", async () => {
-    const res = await request(app).get("/v1/users?discord_username=does_not_exist");
+    const res = await getRead("/v1/users?discord_username=does_not_exist");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
 
   it("returns error if invalid query parameter is provided", async () => {
-    const res = await request(app).get("/v1/users?dne=hello");
+    const res = await getRead("/v1/users?dne=hello");
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ statusCode: 400, error: "Bad Request", message: expect.any(String) });
     expect(res.body?.message).toMatch(/validation error.*dne/i);
@@ -145,7 +149,7 @@ async function getDevAccessTokenForUserAndTestResult(userId: number) {
 describe("GET /v1/users/@me", () => {
   it("should return 200 and the user", async () => {
     const jwtToken = await getDevAccessTokenForUserAndTestResult(AUTH_USER_ID);
-    const res = await request(app).get("/v1/users/@me").set("Authorization", `Bearer ${jwtToken}`);
+    const res = await getRead("/v1/users/@me").set("Authorization", `Bearer ${jwtToken}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       id: 1,
@@ -162,7 +166,7 @@ describe("GET /v1/users/@me", () => {
 describe("GET /v1/users/@me/greeting", () => {
   it("should return 200 and the user greeting", async () => {
     const jwtToken = await getDevAccessTokenForUserAndTestResult(AUTH_USER_ID);
-    const res = await request(app).get("/v1/users/@me/greeting").set("Authorization", `Bearer ${jwtToken}`);
+    const res = await getRead("/v1/users/@me/greeting").set("Authorization", `Bearer ${jwtToken}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       greeting_track_id: 23,
@@ -175,7 +179,7 @@ describe("GET /v1/users/@me/greeting", () => {
 describe("GET /v1/users/@me/farewell", () => {
   it("should return 200 and the user farewell", async () => {
     const jwtToken = await getDevAccessTokenForUserAndTestResult(AUTH_USER_ID);
-    const res = await request(app).get("/v1/users/@me/farewell").set("Authorization", `Bearer ${jwtToken}`);
+    const res = await getRead("/v1/users/@me/farewell").set("Authorization", `Bearer ${jwtToken}`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       farewell_track_id: null,
@@ -187,7 +191,7 @@ describe("GET /v1/users/@me/farewell", () => {
 
 describe("GET /v1/users/:id", () => {
   it("should return 200 and the user", async () => {
-    const res = await request(app).get("/v1/users/1");
+    const res = await getRead("/v1/users/1");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       id: 1,
@@ -200,7 +204,7 @@ describe("GET /v1/users/:id", () => {
   });
 
   it("returns error if invalid user_id is provided", async () => {
-    const res = await request(app).get("/v1/users/404");
+    const res = await getRead("/v1/users/404");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ statusCode: 404, error: "Not Found", message: expect.any(String) });
     expect(res.body?.message).toMatch(/user not found/i);
@@ -208,14 +212,14 @@ describe("GET /v1/users/:id", () => {
 
   it("id should be i32", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/users/${id}`);
+      return getRead(`/v1/users/${id}`);
     });
   });
 });
 
 describe("GET /v1/users/:id/greeting", () => {
   it("should return 200 and the user greeting", async () => {
-    const res = await request(app).get("/v1/users/1/greeting");
+    const res = await getRead("/v1/users/1/greeting");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       greeting_track_id: 23,
@@ -225,14 +229,14 @@ describe("GET /v1/users/:id/greeting", () => {
 
   it("id should be i32", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/users/${id}/greeting`);
+      return getRead(`/v1/users/${id}/greeting`);
     });
   });
 });
 
 describe("GET /v1/users/:id/farewell", () => {
   it("should return 200 and the user farewell", async () => {
-    const res = await request(app).get("/v1/users/1/farewell");
+    const res = await getRead("/v1/users/1/farewell");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       farewell_track_id: null,
@@ -242,7 +246,7 @@ describe("GET /v1/users/:id/farewell", () => {
 
   it("id should be i32", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/users/${id}/farewell`);
+      return getRead(`/v1/users/${id}/farewell`);
     });
   });
 });

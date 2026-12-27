@@ -1,3 +1,4 @@
+import { computeAccessToken } from "../../src/services/authService";
 import request from "supertest";
 import { appFactory } from "../../src/app";
 import { seedUsers } from "../seeds/seedUsers";
@@ -18,6 +19,8 @@ import path from "path";
 
 let db: Kysely<Database>;
 let app: Express;
+let readToken: string;
+const getRead = (url: string) => request(app).get(url).auth(readToken, { type: "bearer" });
 let gcsContainer: StartedTestContainer;
 let appConfig: AppConfig;
 
@@ -57,6 +60,7 @@ beforeAll(async () => {
   process.env.DISCORD_OAUTH2_CLIENT_SECRET = "dummy";
   appConfig = configFactory();
   const { config, secrets } = appConfig;
+  readToken = computeAccessToken(config, secrets, "user", 1).accessToken;
   const tracksBucket = tracksBucketFactory(secrets.GCP_API_ENDPOINT, secrets.GCP_TRACKS_BUCKET_NAME);
   db = dbFactory(secrets.DB_CONNECTION_STRING);
   app = appFactory(config, secrets, db, tracksBucket);
@@ -75,7 +79,7 @@ afterAll(async () => {
 
 describe("GET /v1/tracks", () => {
   it("should return a list of tracks sorted by created_at desc", async () => {
-    const res = await request(app).get("/v1/tracks");
+    const res = await getRead("/v1/tracks");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       data: [
@@ -113,13 +117,13 @@ describe("GET /v1/tracks", () => {
   });
 
   it("excludes soft-deleted tracks by default", async () => {
-    const res = await request(app).get("/v1/tracks");
+    const res = await getRead("/v1/tracks");
     expect(res.status).toBe(200);
     expect(res.body.data.find((t: any) => t.name === "deletedtrack")).toBeUndefined();
   });
 
   it("includes soft-deleted tracks when include_deleted=true", async () => {
-    const res = await request(app).get("/v1/tracks?include_deleted=true");
+    const res = await getRead("/v1/tracks?include_deleted=true");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(3);
     const deleted = res.body.data.find((t: any) => t.name === "deletedtrack");
@@ -128,20 +132,20 @@ describe("GET /v1/tracks", () => {
   });
 
   it("treats include_deleted=false as false and rejects invalid boolean values", async () => {
-    const response = await request(app).get("/v1/tracks?include_deleted=false").expect(200);
+    const response = await getRead("/v1/tracks?include_deleted=false").expect(200);
     expect(response.body.data.find((track: { name: string }) => track.name === "deletedtrack")).toBeUndefined();
-    await request(app).get("/v1/tracks?include_deleted=invalid").expect(400);
+    await getRead("/v1/tracks?include_deleted=invalid").expect(400);
   });
 
   it("filters by user_id", async () => {
-    const res = await request(app).get("/v1/tracks?user_id=1");
+    const res = await getRead("/v1/tracks?user_id=1");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].name).toBe("yes");
   });
 
   it("returns error if invalid query parameter is provided", async () => {
-    const res = await request(app).get("/v1/tracks?dne=hello");
+    const res = await getRead("/v1/tracks?dne=hello");
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ statusCode: 400, error: "Bad Request", message: expect.any(String) });
     expect(res.body?.message).toMatch(/validation error.*dne/i);
@@ -149,7 +153,7 @@ describe("GET /v1/tracks", () => {
 
   describe("pagination", () => {
     it("should support limit parameter", async () => {
-      const res = await request(app).get("/v1/tracks?limit=1");
+      const res = await getRead("/v1/tracks?limit=1");
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBe(1);
       expect(res.body.pagination.limit).toBe(1);
@@ -157,7 +161,7 @@ describe("GET /v1/tracks", () => {
     });
 
     it("should support offset parameter", async () => {
-      const res = await request(app).get("/v1/tracks?limit=1&offset=1");
+      const res = await getRead("/v1/tracks?limit=1&offset=1");
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBe(1);
       expect(res.body.pagination.offset).toBe(1);
@@ -170,12 +174,12 @@ describe("GET /v1/tracks", () => {
 describe("GET /v1/tracks/:id", () => {
   it("should enforce i32 id", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/tracks/${id}`);
+      return getRead(`/v1/tracks/${id}`);
     });
   });
 
   it("should return 200 and the track", async () => {
-    const res = await request(app).get("/v1/tracks/23");
+    const res = await getRead("/v1/tracks/23");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       id: 23,
@@ -191,7 +195,7 @@ describe("GET /v1/tracks/:id", () => {
   });
 
   it("returns not found if invalid track id is provided", async () => {
-    const res = await request(app).get("/v1/tracks/404");
+    const res = await getRead("/v1/tracks/404");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ statusCode: 404, error: "Not Found", message: expect.any(String) });
     expect(res.body?.message).toMatch(/track not found/i);
@@ -339,13 +343,12 @@ describe("POST /v1/tracks/", () => {
 describe("GET /v1/tracks/:id/download", () => {
   it("should enforce i32 id", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/tracks/${id}/download`);
+      return getRead(`/v1/tracks/${id}/download`);
     });
   });
 
   it("should download the track successfully", async () => {
-    const res = await request(app)
-      .get(`/v1/tracks/51/download`)
+    const res = await getRead(`/v1/tracks/51/download`)
       .expect("Content-Type", "audio/mpeg")
       .expect("Content-Disposition", 'attachment; filename="boysareback.mp3"')
       .expect(200);
@@ -389,7 +392,7 @@ describe("GET /v1/tracks/:id/download", () => {
   });
 
   it("returns not found if track does not exist", async () => {
-    const res = await request(app).get(`/v1/tracks/99/download`).expect(404);
+    const res = await getRead(`/v1/tracks/99/download`).expect(404);
     expect(res.body).toEqual({ statusCode: 404, error: "Not Found", message: expect.any(String) });
     expect(res.body?.message).toMatch(/track not found/i);
   });
@@ -398,13 +401,12 @@ describe("GET /v1/tracks/:id/download", () => {
 describe("GET /v1/tracks/:id/stream", () => {
   it("should enforce i32 id", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/tracks/${id}/stream`);
+      return getRead(`/v1/tracks/${id}/stream`);
     });
   });
 
   it("should stream the track successfully", async () => {
-    const res = await request(app)
-      .get(`/v1/tracks/51/stream`)
+    const res = await getRead(`/v1/tracks/51/stream`)
       .expect("Content-Type", "audio/mpeg")
       .expect("Accept-Ranges", "bytes")
       .expect("Content-Disposition", 'inline; filename="boysareback.mp3"')
@@ -413,9 +415,30 @@ describe("GET /v1/tracks/:id/stream", () => {
     expect(res.body.equals(fixtureBuffer)).toBe(true);
   });
 
+  it("supports authenticated cookie-based range streaming", async () => {
+    const session = await request(app)
+      .post("/v1/dev/sessions")
+      .set("x-dev-auth-secret", "TEST_DEV_AUTH_SECRET")
+      .send({ user_id: 1 })
+      .expect(201);
+    const refresh = (session.get("set-cookie") as unknown as string[]).find((cookie) =>
+      cookie.startsWith("kevbot_refresh_session="),
+    )!;
+    const refreshed = await request(app).post("/v1/auth/refresh").set("Cookie", refresh).expect(200);
+    const cookie = (refreshed.get("set-cookie") as unknown as string[]).find((value) =>
+      value.startsWith("kevbot_stream_access="),
+    )!;
+    const response = await request(app)
+      .get("/v1/tracks/51/stream")
+      .set("Cookie", cookie)
+      .set("Range", "bytes=0-1023")
+      .expect(206);
+    expect(response.body.length).toBe(1024);
+    expect(response.headers["content-range"]).toMatch(/bytes 0-1023\/\d+/);
+  });
+
   it("should support range requests", async () => {
-    const res = await request(app)
-      .get(`/v1/tracks/51/stream`)
+    const res = await getRead(`/v1/tracks/51/stream`)
       .set("Range", "bytes=0-1023")
       .expect("Content-Type", "audio/mpeg")
       .expect("Accept-Ranges", "bytes")
@@ -427,13 +450,13 @@ describe("GET /v1/tracks/:id/stream", () => {
   });
 
   it("returns not found if track does not exist", async () => {
-    const res = await request(app).get(`/v1/tracks/99/download`).expect(404);
+    const res = await getRead(`/v1/tracks/99/download`).expect(404);
     expect(res.body).toEqual({ statusCode: 404, error: "Not Found", message: expect.any(String) });
     expect(res.body?.message).toMatch(/track not found/i);
   });
 
   it("returns error if range provided is not valid", async () => {
-    const res = await request(app).get(`/v1/tracks/51/stream`).set("Range", "bytes=1000000000000-").expect(416);
+    const res = await getRead(`/v1/tracks/51/stream`).set("Range", "bytes=1000000000000-").expect(416);
     expect(res.body).toEqual({
       statusCode: 416,
       error: "Requested Range Not Satisfiable",

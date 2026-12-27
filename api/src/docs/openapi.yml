@@ -7,6 +7,8 @@ servers:
 paths:
   /library/pools:
     get:
+      security:
+        - bearerAuth: []
       summary: List entries from an explicitly typed library source.
       description: Pagination defaults to 25 entries (maximum 100). Playlist sources use playlist_id, never a playlist name. all_tracks and my_uploads can be paged through in full. play_history preserves repeated events and includes origin (discord_bot, user_session, or unknown); unavailable references remain visible with an explanation. my_uploads requires a resolved actor.
       parameters:
@@ -46,6 +48,8 @@ paths:
           $ref: "#/components/responses/NotFound"
   /library/pools/random:
     get:
+      security:
+        - bearerAuth: []
       summary: Select one random eligible track from an explicitly typed source.
       description: Filters availability and tracks shorter than max_duration before random selection. most_played, play_history, and upload_history first apply their requested window (default 25, maximum 100); other sources use their complete eligible set. Playlist selection is by playlist_id, so names never collide with special source types. The response returns the exact source object to forward when reporting playback.
       parameters:
@@ -255,6 +259,8 @@ paths:
 
   /users:
     get:
+      security:
+        - bearerAuth: []
       summary: Retrieve a list of users.
       parameters:
         - in: query
@@ -437,6 +443,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
   /users/{id}:
     get:
+      security:
+        - bearerAuth: []
       summary: Get a user by ID.
       parameters:
         - in: path
@@ -489,6 +497,8 @@ paths:
           $ref: "#/components/responses/NotFound"
   /users/{id}/greeting:
     get:
+      security:
+        - bearerAuth: []
       summary: Get greeting settings for a user.
       parameters:
         - in: path
@@ -555,6 +565,8 @@ paths:
           $ref: "#/components/responses/NotFound"
   /users/{id}/farewell:
     get:
+      security:
+        - bearerAuth: []
       summary: Get farewell settings for a user.
       parameters:
         - in: path
@@ -782,6 +794,8 @@ paths:
                 $ref: "#/components/schemas/Error"
   /tracks:
     get:
+      security:
+        - bearerAuth: []
       summary: Retrieve a paginated list of tracks.
       description: |
         Returns tracks sorted by `created_at` descending. For search/relevance
@@ -870,6 +884,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
   /tracks/{id}:
     get:
+      security:
+        - bearerAuth: []
       summary: Retrieve a track by ID.
       parameters:
         - in: path
@@ -979,6 +995,8 @@ paths:
 
   /tracks/{id}/download:
     get:
+      security:
+        - bearerAuth: []
       summary: Download a track.
       parameters:
         - in: path
@@ -999,6 +1017,9 @@ paths:
 
   /tracks/{id}/stream:
     get:
+      security:
+        - bearerAuth: []
+        - streamCookie: []
       summary: Stream a track with support for range requests.
       parameters:
         - in: path
@@ -1037,6 +1058,8 @@ paths:
 
   /playlists:
     get:
+      security:
+        - bearerAuth: []
       summary: Retrieve a list of playlists.
       parameters:
         - in: query
@@ -1092,6 +1115,8 @@ paths:
           $ref: "#/components/responses/Conflict"
   /playlists/{id}:
     get:
+      security:
+        - bearerAuth: []
       summary: Get a playlist by ID.
       parameters:
         - in: path
@@ -1254,6 +1279,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
     get:
+      security:
+        - bearerAuth: []
       summary: Get all tracks in a playlist.
       parameters:
         - in: path
@@ -1415,6 +1442,11 @@ paths:
 
 components:
   securitySchemes:
+    streamCookie:
+      type: apiKey
+      in: cookie
+      name: kevbot_stream_access
+      description: Browser stream access JWT; accepted only on the stream route.
     bearerAuth:
       type: http
       scheme: bearer

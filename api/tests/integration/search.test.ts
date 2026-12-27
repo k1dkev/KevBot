@@ -1,3 +1,4 @@
+import { computeAccessToken } from "../../src/services/authService";
 import request from "supertest";
 import { appFactory } from "../../src/app";
 import { seedUsers } from "../seeds/seedUsers";
@@ -12,6 +13,8 @@ import { Bucket } from "@google-cloud/storage";
 
 let db: Kysely<Database>;
 let app: Express;
+let readToken: string;
+const getRead = (url: string) => request(app).get(url).auth(readToken, { type: "bearer" });
 
 beforeAll(async () => {
   process.env.GCP_TRACKS_BUCKET_NAME = "dummy";
@@ -25,6 +28,7 @@ beforeAll(async () => {
   process.env.DISCORD_OAUTH2_CLIENT_ID = "dummy";
   process.env.DISCORD_OAUTH2_CLIENT_SECRET = "dummy";
   const { config, secrets } = configFactory();
+  readToken = computeAccessToken(config, secrets, "user", 1).accessToken;
   const dummyTracksBucket = {} as Bucket;
   db = dbFactory(secrets.DB_CONNECTION_STRING);
   app = appFactory(config, secrets, db, dummyTracksBucket);
@@ -42,7 +46,7 @@ const types = (items: any[]) => items.map((i) => i.type);
 
 describe("GET /v1/search — browse mode (no q)", () => {
   it("type=tracks returns tracks sorted by name asc by default", async () => {
-    const res = await request(app).get("/v1/search?type=tracks");
+    const res = await getRead("/v1/search?type=tracks");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(2);
     expect(types(res.body.data)).toEqual(["track", "track"]);
@@ -69,7 +73,7 @@ describe("GET /v1/search — browse mode (no q)", () => {
   });
 
   it("type=playlists returns playlists sorted by name asc by default", async () => {
-    const res = await request(app).get("/v1/search?type=playlists");
+    const res = await getRead("/v1/search?type=playlists");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(2);
     expect(types(res.body.data)).toEqual(["playlist", "playlist"]);
@@ -87,7 +91,7 @@ describe("GET /v1/search — browse mode (no q)", () => {
   });
 
   it("type=playlists&user_id=1 narrows to that user's playlists", async () => {
-    const res = await request(app).get("/v1/search?type=playlists&user_id=1");
+    const res = await getRead("/v1/search?type=playlists&user_id=1");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].name).toBe("bestclips");
@@ -95,7 +99,7 @@ describe("GET /v1/search — browse mode (no q)", () => {
   });
 
   it("type=users returns users sorted by name asc by default", async () => {
-    const res = await request(app).get("/v1/search?type=users");
+    const res = await getRead("/v1/search?type=users");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(2);
     expect(types(res.body.data)).toEqual(["user", "user"]);
@@ -111,7 +115,7 @@ describe("GET /v1/search — browse mode (no q)", () => {
   });
 
   it("type=all (default) returns mixed types sorted by name asc", async () => {
-    const res = await request(app).get("/v1/search");
+    const res = await getRead("/v1/search");
     expect(res.status).toBe(200);
     expect(res.body.pagination.total).toBe(6);
     // bestclips (pl), discord_seed_user (u), greatclips (pl), happynewyear (t), mr_anderson (u), yes (t)
@@ -127,7 +131,7 @@ describe("GET /v1/search — browse mode (no q)", () => {
   });
 
   it("type=all honors sort=created_at desc", async () => {
-    const res = await request(app).get("/v1/search?sort=created_at&order=desc");
+    const res = await getRead("/v1/search?sort=created_at&order=desc");
     expect(res.status).toBe(200);
     const dates = res.body.data.map((i: any) => new Date(i.created_at).getTime());
     for (let i = 1; i < dates.length; i++) {
@@ -169,7 +173,7 @@ describe("GET /v1/search — search mode (with q)", () => {
       .execute();
 
     try {
-      const res = await request(app).get("/v1/search?q=ranktarget&type=tracks");
+      const res = await getRead("/v1/search?q=ranktarget&type=tracks");
       expect(res.status).toBe(200);
       expect(names(res.body.data)).toEqual(["ranktarget", "ranktarget-extra", "song-ranktarget"]);
     } finally {
@@ -178,7 +182,7 @@ describe("GET /v1/search — search mode (with q)", () => {
   });
 
   it("type=tracks returns hybrid-ranked tracks when q is provided", async () => {
-    const res = await request(app).get("/v1/search?q=happy&type=tracks");
+    const res = await getRead("/v1/search?q=happy&type=tracks");
     expect(res.status).toBe(200);
     expect(res.body.data.length).toBeGreaterThan(0);
     expect(res.body.data.some((i: any) => i.name === "happynewyear")).toBe(true);
@@ -186,7 +190,7 @@ describe("GET /v1/search — search mode (with q)", () => {
   });
 
   it("type=playlists returns hybrid-ranked playlists", async () => {
-    const res = await request(app).get("/v1/search?q=best&type=playlists");
+    const res = await getRead("/v1/search?q=best&type=playlists");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].name).toBe("bestclips");
@@ -194,21 +198,21 @@ describe("GET /v1/search — search mode (with q)", () => {
   });
 
   it("type=users returns hybrid-ranked users on username prefix", async () => {
-    const res = await request(app).get("/v1/search?q=mr&type=users");
+    const res = await getRead("/v1/search?q=mr&type=users");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].name).toBe("mr_anderson");
   });
 
   it("type=all returns matches across all three types", async () => {
-    const res = await request(app).get("/v1/search?q=best&type=all");
+    const res = await getRead("/v1/search?q=best&type=all");
     expect(res.status).toBe(200);
     expect(res.body.data.some((i: any) => i.type === "playlist" && i.name === "bestclips")).toBe(true);
     expect(res.body.data.every((i: any) => typeof i.relevance === "number")).toBe(true);
   });
 
   it("trims whitespace around q", async () => {
-    const res = await request(app).get("/v1/search?q=%20happy%20&type=tracks");
+    const res = await getRead("/v1/search?q=%20happy%20&type=tracks");
     expect(res.status).toBe(200);
     expect(res.body.data.some((i: any) => i.name === "happynewyear")).toBe(true);
   });
@@ -216,14 +220,14 @@ describe("GET /v1/search — search mode (with q)", () => {
 
 describe("GET /v1/search — filters", () => {
   it("playlist_id with type=tracks narrows to that playlist's tracks", async () => {
-    const res = await request(app).get("/v1/search?type=tracks&playlist_id=55");
+    const res = await getRead("/v1/search?type=tracks&playlist_id=55");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].id).toBe(23);
   });
 
   it("user_id with type=tracks narrows to that user's tracks", async () => {
-    const res = await request(app).get("/v1/search?type=tracks&user_id=1");
+    const res = await getRead("/v1/search?type=tracks&user_id=1");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].name).toBe("yes");
@@ -232,89 +236,89 @@ describe("GET /v1/search — filters", () => {
 
 describe("GET /v1/search — validation 400s", () => {
   it("rejects playlist_id with type=all", async () => {
-    const res = await request(app).get("/v1/search?playlist_id=55");
+    const res = await getRead("/v1/search?playlist_id=55");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/playlist_id.*type=tracks/i);
   });
 
   it("rejects playlist_id with type=playlists", async () => {
-    const res = await request(app).get("/v1/search?type=playlists&playlist_id=55");
+    const res = await getRead("/v1/search?type=playlists&playlist_id=55");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/playlist_id.*type=tracks/i);
   });
 
   it("rejects playlist_id with type=users", async () => {
-    const res = await request(app).get("/v1/search?type=users&playlist_id=55");
+    const res = await getRead("/v1/search?type=users&playlist_id=55");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/playlist_id.*type=tracks/i);
   });
 
   it("rejects user_id with type=users", async () => {
-    const res = await request(app).get("/v1/search?type=users&user_id=1");
+    const res = await getRead("/v1/search?type=users&user_id=1");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/user_id.*type=tracks.*playlists/i);
   });
 
   it("rejects user_id with type=all", async () => {
-    const res = await request(app).get("/v1/search?user_id=1");
+    const res = await getRead("/v1/search?user_id=1");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/user_id.*type=tracks.*playlists/i);
   });
 
   it("rejects sort=relevance without q", async () => {
-    const res = await request(app).get("/v1/search?sort=relevance");
+    const res = await getRead("/v1/search?sort=relevance");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/relevance.*requires.*q/i);
   });
 
   it("rejects sort=play_count with type=users", async () => {
-    const res = await request(app).get("/v1/search?type=users&sort=play_count");
+    const res = await getRead("/v1/search?type=users&sort=play_count");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/play_count.*type=tracks/i);
   });
 
   it("rejects sort=play_count with type=playlists", async () => {
-    const res = await request(app).get("/v1/search?type=playlists&sort=play_count");
+    const res = await getRead("/v1/search?type=playlists&sort=play_count");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/play_count.*type=tracks/i);
   });
 
   it("rejects sort=play_count with type=all", async () => {
-    const res = await request(app).get("/v1/search?sort=play_count");
+    const res = await getRead("/v1/search?sort=play_count");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/play_count.*type=tracks/i);
   });
 
   it("rejects empty q (after trim)", async () => {
-    const res = await request(app).get("/v1/search?q=%20%20");
+    const res = await getRead("/v1/search?q=%20%20");
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/query.*non-empty/i);
   });
 
   it("rejects negative limit", async () => {
-    const res = await request(app).get("/v1/search?limit=-1");
+    const res = await getRead("/v1/search?limit=-1");
     expect(res.status).toBe(400);
   });
 
   it("rejects negative offset", async () => {
-    const res = await request(app).get("/v1/search?offset=-1");
+    const res = await getRead("/v1/search?offset=-1");
     expect(res.status).toBe(400);
   });
 
   it("rejects unknown query parameter", async () => {
-    const res = await request(app).get("/v1/search?bogus=1");
+    const res = await getRead("/v1/search?bogus=1");
     expect(res.status).toBe(400);
   });
 
   it("rejects invalid type enum value", async () => {
-    const res = await request(app).get("/v1/search?type=invalid");
+    const res = await getRead("/v1/search?type=invalid");
     expect(res.status).toBe(400);
   });
 });
 
 describe("GET /v1/search — pagination", () => {
   it("reports has_next=true and has_prev=false at first page", async () => {
-    const res = await request(app).get("/v1/search?type=tracks&limit=1");
+    const res = await getRead("/v1/search?type=tracks&limit=1");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.pagination).toEqual({
@@ -327,7 +331,7 @@ describe("GET /v1/search — pagination", () => {
   });
 
   it("reports has_next=false and has_prev=true at last page", async () => {
-    const res = await request(app).get("/v1/search?type=tracks&limit=1&offset=1");
+    const res = await getRead("/v1/search?type=tracks&limit=1&offset=1");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.pagination).toEqual({
@@ -340,8 +344,8 @@ describe("GET /v1/search — pagination", () => {
   });
 
   it("paginates type=all across merged results", async () => {
-    const page1 = await request(app).get("/v1/search?limit=3&offset=0");
-    const page2 = await request(app).get("/v1/search?limit=3&offset=3");
+    const page1 = await getRead("/v1/search?limit=3&offset=0");
+    const page2 = await getRead("/v1/search?limit=3&offset=3");
     expect(page1.status).toBe(200);
     expect(page2.status).toBe(200);
     expect(page1.body.pagination.total).toBe(6);
@@ -355,14 +359,14 @@ describe("GET /v1/search — pagination", () => {
 
 describe("GET /v1/search — soft delete", () => {
   it("excludes soft-deleted tracks by default", async () => {
-    const res = await request(app).get("/v1/search?type=tracks");
+    const res = await getRead("/v1/search?type=tracks");
     expect(res.status).toBe(200);
     expect(res.body.data.every((i: any) => i.deleted_at === null)).toBe(true);
     expect(res.body.data.find((i: any) => i.name === "deletedtrack")).toBeUndefined();
   });
 
   it("includes soft-deleted tracks with include_deleted=true", async () => {
-    const res = await request(app).get("/v1/search?type=tracks&include_deleted=true");
+    const res = await getRead("/v1/search?type=tracks&include_deleted=true");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(3);
     const deleted = res.body.data.find((i: any) => i.name === "deletedtrack");
@@ -371,14 +375,14 @@ describe("GET /v1/search — soft delete", () => {
   });
 
   it("excludes soft-deleted playlists by default", async () => {
-    const res = await request(app).get("/v1/search?type=playlists");
+    const res = await getRead("/v1/search?type=playlists");
     expect(res.status).toBe(200);
     expect(res.body.data.every((i: any) => i.deleted_at === null)).toBe(true);
     expect(res.body.data.find((i: any) => i.name === "deletedplaylist")).toBeUndefined();
   });
 
   it("includes soft-deleted playlists with include_deleted=true", async () => {
-    const res = await request(app).get("/v1/search?type=playlists&include_deleted=true");
+    const res = await getRead("/v1/search?type=playlists&include_deleted=true");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(3);
     const deleted = res.body.data.find((i: any) => i.name === "deletedplaylist");

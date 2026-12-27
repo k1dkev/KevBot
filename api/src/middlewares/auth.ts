@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import Boom from "@hapi/boom";
 import { AuthService } from "../services/authService";
+import { readStreamCookie } from "../utils/streamCookie";
 
 export function authMiddlewareFactory(authService: AuthService) {
   const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
@@ -14,16 +15,13 @@ export function authMiddlewareFactory(authService: AuthService) {
     next();
   };
 
-  const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
-    const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
-    if (token) {
-      try {
-        const context = await authService.verifyToken(token);
-        if (context.userId) req.auth = context;
-      } catch {
-        // No error handling needed; requests can proceed as anonymous user.
-      }
-    }
+  const requireStreamAuth = async (req: Request, res: Response, next: NextFunction) => {
+    const authorization = req.headers.authorization;
+    const token = authorization ? authorization.match(/^Bearer (\S+)$/i)?.[1] : readStreamCookie(req);
+    if (!token) throw Boom.unauthorized("Access token is missing");
+    const context = await authService.verifyToken(token);
+    if (!context.userId) throw Boom.forbidden("Resolve a Discord actor before streaming");
+    req.auth = context;
     next();
   };
 
@@ -40,7 +38,7 @@ export function authMiddlewareFactory(authService: AuthService) {
 
   return {
     requireAuth,
-    optionalAuth,
+    requireStreamAuth,
     requireBotService,
   };
 }

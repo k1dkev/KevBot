@@ -247,3 +247,23 @@ test("playback report retries are bounded and skip non-transient errors", async 
     }
   }
 });
+
+test("stream preparation refreshes an absent access token and shares the refresh", async () => {
+  let calls = 0;
+  const api = createApiClient({
+    baseUrl: "https://api.test",
+    fetch: async (input, init) => {
+      assert.equal(new URL(String(input)).pathname, "/v1/auth/refresh");
+      assert.equal(init?.credentials, "include");
+      calls++;
+      return json({ access_token: jwt("user"), token_type: "Bearer", expires_in: 3600 });
+    },
+  });
+  try {
+    await Promise.all([api.auth.ensureStreamAccess(), api.auth.ensureStreamAccess()]);
+    await api.auth.ensureStreamAccess();
+    assert.equal(calls, 1);
+  } finally {
+    api.close();
+  }
+});

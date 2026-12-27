@@ -20,7 +20,16 @@ async function main() {
     assert.ok(text.length > 100, asset);
     if (asset === "swagger-ui-init.js") assert.ok(text.includes("openapi"), "Missing embedded spec");
   }
-  const response = await fetch("http://127.0.0.1:3000/v1/users");
+  const anonymous = await fetch("http://127.0.0.1:3000/v1/users");
+  assert.equal(anonymous.status, 401);
+  const jwt = require(require.resolve("jsonwebtoken", { paths: [process.cwd()] }));
+  const token = jwt.sign({ role: "user" }, process.env.KEVBOT_API_JWT_SECRET, {
+    subject: "1",
+    audience: "kevbot-api",
+    issuer: "kevbot-api",
+    expiresIn: "1m",
+  });
+  const response = await fetch("http://127.0.0.1:3000/v1/users", { headers: { Authorization: `Bearer ${token}` } });
   assert.equal(response.status, 200);
   const users = await response.json();
   assert.ok(Array.isArray(users), "Expected a database-backed users response");

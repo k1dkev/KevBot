@@ -32,10 +32,10 @@ export function tracksRoutesFactory(config: Config, auth: AuthMiddleware, tracks
   const router = express.Router();
   const tracksController = tracksControllerFactory(config, tracksService);
   const upload = uploadFactory(config.maxFileSizeInBytes);
-  router.get("/", tracksController.getTracks);
-  router.get("/:id", tracksController.getTrackById);
-  router.get("/:id/download", tracksController.getTrackDownloadById);
-  router.get("/:id/stream", tracksController.getTrackStreamById);
+  router.get("/", auth.requireAuth, tracksController.getTracks);
+  router.get("/:id", auth.requireAuth, tracksController.getTrackById);
+  router.get("/:id/download", auth.requireAuth, tracksController.getTrackDownloadById);
+  router.get("/:id/stream", auth.requireStreamAuth, tracksController.getTrackStreamById);
   router.patch("/:id", auth.requireAuth, tracksController.patchTrack);
   router.post("/", auth.requireAuth, upload.single("file"), tracksController.postTrack);
   router.delete("/:id", auth.requireAuth, tracksController.deleteTrack);

@@ -48,6 +48,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     null,
   );
   const startTrackRef = useRef<(track: ApiTrack) => void>(() => {});
+  const startRequestRef = useRef(0);
   const pendingPlayRef = useRef<{
     trackId: number;
     eventId: string;
@@ -67,6 +68,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   useEffect(() => {
     const audio = new Audio();
     audio.preload = "metadata";
+    audio.crossOrigin = "use-credentials";
     audioRef.current = audio;
 
     const updateTime = () => {
@@ -150,23 +152,24 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   }, [state.volume]);
 
   const startTrack = (track: ApiTrack) => {
-    if (audioRef.current) {
-      pendingPlayRef.current = {
-        trackId: track.id,
-        eventId: crypto.randomUUID(),
-        reported: false,
-        playlist: queueRef.current?.playlist,
-      };
-      // Use stream endpoint for better performance
-      audioRef.current.src = api.tracks.streamUrl(track.id);
-      setState((prev) => ({
-        ...prev,
-        currentTrack: track,
-        currentTime: 0,
-        isLoading: true,
-      }));
-      audioRef.current.play().catch((err) => log.warn({ err, trackId: track.id }, "playback.play.failed"));
-    }
+    const audio = audioRef.current;
+    if (!audio) return;
+    const request = ++startRequestRef.current;
+    audio.pause();
+    const playlist = queueRef.current?.playlist;
+    setState((prev) => ({ ...prev, currentTrack: track, currentTime: 0, isLoading: true }));
+    void api.auth
+      .ensureStreamAccess()
+      .then(() => {
+        if (request !== startRequestRef.current) return;
+        pendingPlayRef.current = { trackId: track.id, eventId: crypto.randomUUID(), reported: false, playlist };
+        audio.src = api.tracks.streamUrl(track.id);
+        return audio.play();
+      })
+      .catch((err) => {
+        if (request === startRequestRef.current) setState((prev) => ({ ...prev, isLoading: false, isPlaying: false }));
+        log.warn({ err, trackId: track.id }, "playback.play.failed");
+      });
   };
 
   startTrackRef.current = startTrack;
@@ -193,7 +196,14 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
       if (audioRef.current.ended && state.currentTrack) {
         pendingPlayRef.current = { trackId: state.currentTrack.id, eventId: crypto.randomUUID(), reported: false };
       }
-      audioRef.current.play().catch((err) => log.warn({ err }, "playback.resume.failed"));
+      const audio = audioRef.current;
+      const request = startRequestRef.current;
+      void api.auth
+        .ensureStreamAccess()
+        .then(() => {
+          if (request === startRequestRef.current) return audio.play();
+        })
+        .catch((err) => log.warn({ err }, "playback.resume.failed"));
     }
   };
 
@@ -206,10 +216,17 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   };
 
   const seekTo = (time: number) => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = time;
-      setState((prev) => ({ ...prev, currentTime: time }));
-    }
+    const audio = audioRef.current;
+    if (!audio) return;
+    const request = startRequestRef.current;
+    void api.auth
+      .ensureStreamAccess()
+      .then(() => {
+        if (request !== startRequestRef.current) return;
+        audio.currentTime = time;
+        setState((prev) => ({ ...prev, currentTime: time }));
+      })
+      .catch((err) => log.warn({ err }, "playback.seek.failed"));
   };
 
   const setVolume = (volume: number) => {

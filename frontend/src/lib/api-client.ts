@@ -216,6 +216,13 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
     authEventsEmitter.emit({ type: "unauthenticated", reason: "logout" });
   }
 
+  async function ensureStreamAccess(): Promise<void> {
+    if (!auth.isTokenExpired()) return;
+    if (await refreshAccessToken()) return;
+    authEventsEmitter.emit({ type: "unauthenticated", reason: "refresh_failed" });
+    throw new UnauthenticatedError("Unauthenticated", "refresh_failed");
+  }
+
   async function fetchMe(): Promise<AuthMeResponse> {
     return doFetch<AuthMeResponse>("/v1/auth/me");
   }
@@ -285,7 +292,7 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
   return {
     baseUrl,
     authEvents,
-    auth: { exchangeDiscordCode, logout, fetchMe },
+    auth: { exchangeDiscordCode, logout, fetchMe, ensureStreamAccess },
     plays: { report: reportPlay },
     audio: {
       normalize: (file: File, signal?: AbortSignal) => {
