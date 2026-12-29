@@ -120,6 +120,9 @@ export function SideBar() {
       >
         My Playlists
       </SbItem>
+      <SbItem active={pathname === "/settings/sounds"} onClick={() => router.push("/settings/sounds")}>
+        Greeting and farewell
+      </SbItem>
       <SbItem disabled title="Coming soon">
         My Play History
       </SbItem>
