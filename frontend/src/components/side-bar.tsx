@@ -98,6 +98,9 @@ export function SideBar() {
       <SbItem active={pathname === "/upload"} onClick={() => router.push("/upload")}>
         Upload audio
       </SbItem>
+      <SbItem active={pathname === "/manage/tracks"} onClick={() => router.push("/manage/tracks")}>
+        Manage tracks
+      </SbItem>
       <SbItem
         active={isMyUploadsActive}
         disabled={!user}

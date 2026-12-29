@@ -310,6 +310,20 @@ export function createApiClient(opts: { baseUrl: string; fetch?: FetchLike; time
       },
       fetch: trackQuery,
       get: (id: number | string) => doFetch<ApiTrack>(`/v1/tracks/${encodeURIComponent(String(id))}`),
+      rename: (id: number, name: string) =>
+        doFetch<ApiTrack>(`/v1/tracks/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name }),
+        }),
+      delete: (id: number) => doFetch<ApiTrack>(`/v1/tracks/${id}`, { method: "DELETE" }),
+      restore: (id: number, name?: string) =>
+        doFetch<ApiTrack>(`/v1/tracks/${id}/restore`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(name ? { name } : {}),
+        }),
+      download: (id: number) => doFetch<Uint8Array>(`/v1/tracks/${id}/download`, undefined, undefined, true),
       streamUrl: (id: number | string) => `${baseUrl}/v1/tracks/${encodeURIComponent(String(id))}/stream`,
     },
     playlists: {
