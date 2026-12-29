@@ -3,6 +3,7 @@
 
 import argparse
 import contextlib
+import errno
 import fcntl
 import json
 import os
@@ -527,6 +528,24 @@ def verify_owner(item):
             )
 
 
+def ensure_port_available(value):
+    try:
+        port = int(value)
+        if not 1 <= port <= 65535:
+            raise ValueError("invalid port")
+        with socket.socket() as connection:
+            connection.settimeout(0.5)
+            if connection.connect_ex(("127.0.0.1", port)) != errno.ECONNREFUSED:
+                raise OSError("port is accepting connections or cannot be checked")
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind(("127.0.0.1", port))
+    except (OSError, ValueError, OverflowError):
+        fail(
+            f"Local port {value} is unavailable. Stop the other service before starting this stack."
+        )
+
+
 def up(item, env_file):
     env, env_file = runtime_environment(item, env_file)
     verify_owner(item)
@@ -543,16 +562,7 @@ def up(item, env_file):
         if len(set(ports)) != len(ports):
             fail("Frontend and API ports must be distinct.")
         for key in ("DATASET_FRONTEND_PORT", "DATASET_API_PORT"):
-            try:
-                port = int(env[key])
-                if not 1 <= port <= 65535:
-                    raise ValueError("invalid port")
-                with socket.socket() as probe:
-                    probe.bind(("127.0.0.1", port))
-            except (OSError, ValueError, OverflowError):
-                fail(
-                    f"Local port {env[key]} is unavailable. Stop the other service before starting this stack."
-                )
+            ensure_port_available(env[key])
     compose(RUNTIME, env, ["up", "-d", "db", "storage"], env_file)
     wait_mysql(RUNTIME, env, env_file)
     version = schema_version(RUNTIME, env, env_file)
