@@ -36,6 +36,16 @@ just status
 just down
 ```
 
+A private GCS seed bucket can store reusable v1 snapshots. Install and authenticate the Google Cloud CLI, then use:
+
+```sh
+just dataset publish-seed gs://my-private-seeds snapshot-2024 /absolute/path/to/v1-data.sql /absolute/path/to/audio.zip
+just dataset seeds gs://my-private-seeds
+just dataset create friends --gcs gs://my-private-seeds/seeds/snapshot-2024
+```
+
+Each bundle contains `database.sql`, `audio.zip`, and a manifest with SHA-256 checksums under `seeds/<name>/`. Publishing never overwrites an existing object and writes the manifest last. A failed publication can leave incomplete objects that do not appear in the seed list; inspect and remove those objects explicitly before reusing that name. Downloads verify both checksums before creating Docker volumes. Keep the seed bucket private and separate from the running staging audio bucket. The SQL and archive must come from the same snapshot.
+
 The first seed imports a copy of the v1 SQL, applies the baseline and forward migrations, checks every archive name against the database, and copies each MP3 to its ID-based object key. It does not modify the input files or invent original-audio copies. An empty dataset also receives the current schema. Setup can take a few minutes. Both database and object data persist in separate Docker volumes, including across `just down` and `just up`.
 
 Open <http://localhost:3000/login> to sign in as an existing user in the selected dataset by Discord user ID. This local-only login does not authenticate with Discord. The bot is not started by these commands. By default `just up` reads `.env.local-stack.example`. For a real OAuth test, copy it to `.env.local-stack`, configure local Discord credentials, and select it with `just up .env.local-stack` (or provide another env-file path). Database and storage endpoints are always the isolated local services; an env file cannot redirect dataset operations to hosted data.
