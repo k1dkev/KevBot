@@ -54,8 +54,8 @@ jobs:
             baseline=./db/migration/baseline
             migrations=./db/migration/migrations
           build-args: |
-            NEXT_PUBLIC_API_URL=https://kevbot.kevinkuney.com
-            NEXT_PUBLIC_FRONTEND_URL=https://kevbot.kevinkuney.com
+            NEXT_PUBLIC_API_URL=https://staging.kevbot.kevinkuney.com
+            NEXT_PUBLIC_FRONTEND_URL=https://staging.kevbot.kevinkuney.com
             NEXT_PUBLIC_DISCORD_OAUTH2_CLIENT_ID=${{ inputs.discord_client_id }}
       - name: Record image digest
         run: echo '`${{ matrix.name }}`: `${{ steps.build.outputs.digest }}`' >> "$GITHUB_STEP_SUMMARY"
