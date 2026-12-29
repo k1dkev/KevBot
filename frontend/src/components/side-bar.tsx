@@ -109,6 +109,9 @@ export function SideBar() {
       >
         My Uploads
       </SbItem>
+      <SbItem active={pathname === "/manage/playlists"} onClick={() => router.push("/manage/playlists")}>
+        Manage playlists
+      </SbItem>
       <SbItem
         active={isMyPlaylistsActive}
         disabled={!user}
