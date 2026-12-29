@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import socket
 from pathlib import Path
 import sys
 import tempfile
@@ -113,6 +114,9 @@ class DatasetTests(unittest.TestCase):
             patch.object(dataset, "compose") as compose,
         ):
             probe.return_value.__enter__.return_value.bind.return_value = None
+            probe.return_value.__enter__.return_value.connect_ex.return_value = (
+                dataset.errno.ECONNREFUSED
+            )
             with (
                 contextlib.redirect_stderr(io.StringIO()),
                 self.assertRaises(SystemExit),
@@ -122,6 +126,39 @@ class DatasetTests(unittest.TestCase):
             self.assertEqual(
                 operations, [["up", "-d", "db", "storage"], ["stop", "db", "storage"]]
             )
+
+    def test_port_check_rejects_live_listener(self):
+        for host in ("127.0.0.1", "0.0.0.0"):
+            with self.subTest(host=host), socket.socket() as listener:
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                listener.bind((host, 0))
+                listener.listen(2)
+                port = listener.getsockname()[1]
+                with (
+                    contextlib.redirect_stderr(io.StringIO()),
+                    self.assertRaises(SystemExit),
+                ):
+                    dataset.ensure_port_available(str(port))
+
+    def test_port_check_allows_reuse_after_recent_connection(self):
+        with socket.socket() as listener:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
+            with socket.create_connection(("127.0.0.1", port)) as client:
+                connection, _ = listener.accept()
+                connection.close()
+                client.recv(1)
+        dataset.ensure_port_available(str(port))
+
+    def test_port_check_rejects_invalid_ports(self):
+        for value in ("0", "65536", "not-a-port"):
+            with (
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit),
+            ):
+                dataset.ensure_port_available(value)
 
     def test_delete_refuses_attached_volumes(self):
         with (
