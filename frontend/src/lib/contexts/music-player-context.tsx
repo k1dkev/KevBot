@@ -14,6 +14,11 @@ interface MusicPlayerState {
   duration: number;
   volume: number;
   isLoading: boolean;
+  shuffle: boolean;
+  repeat: "off" | "playlist" | "track";
+  canPrevious: boolean;
+  canNext: boolean;
+  hasQueue: boolean;
 }
 
 interface MusicPlayerActions {
@@ -24,6 +29,10 @@ interface MusicPlayerActions {
   seekTo: (time: number) => void;
   setVolume: (volume: number) => void;
   togglePlayPause: () => void;
+  previousTrack: () => void;
+  nextTrack: () => void;
+  toggleShuffle: () => void;
+  cycleRepeat: () => void;
 }
 
 type MusicPlayerContextType = MusicPlayerState & MusicPlayerActions;
@@ -44,9 +53,16 @@ interface MusicPlayerProviderProps {
 
 export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const queueRef = useRef<{ tracks: ApiTrack[]; index: number; playlist: { id: number; sessionId: string } } | null>(
-    null,
-  );
+  const queueRef = useRef<{
+    tracks: ApiTrack[];
+    original: ApiTrack[];
+    index: number;
+    playlist: { id: number; sessionId: string };
+  } | null>(null);
+  const repeatRef = useRef<"off" | "playlist" | "track">("off");
+  const currentTrackRef = useRef<ApiTrack | null>(null);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState<"off" | "playlist" | "track">("off");
   const startTrackRef = useRef<(track: ApiTrack) => void>(() => {});
   const startRequestRef = useRef(0);
   const pendingPlayRef = useRef<{
@@ -55,7 +71,9 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     reported: boolean;
     playlist?: { id: number; sessionId: string };
   } | null>(null);
-  const [state, setState] = useState<MusicPlayerState>({
+  const [state, setState] = useState<
+    Omit<MusicPlayerState, "shuffle" | "repeat" | "canPrevious" | "canNext" | "hasQueue">
+  >({
     currentTrack: null,
     isPlaying: false,
     currentTime: 0,
@@ -106,12 +124,15 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
 
     const handleEnded = () => {
       const queue = queueRef.current;
-      if (queue && queue.index + 1 < queue.tracks.length) {
-        queue.index += 1;
+      if (repeatRef.current === "track" && currentTrackRef.current) {
+        startTrackRef.current(currentTrackRef.current);
+        return;
+      }
+      if (queue && (queue.index + 1 < queue.tracks.length || repeatRef.current === "playlist")) {
+        queue.index = (queue.index + 1) % queue.tracks.length;
         startTrackRef.current(queue.tracks[queue.index]);
         return;
       }
-      queueRef.current = null;
       setState((prev) => ({ ...prev, isPlaying: false, currentTime: 0 }));
     };
 
@@ -155,6 +176,7 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     const audio = audioRef.current;
     if (!audio) return;
     const request = ++startRequestRef.current;
+    currentTrackRef.current = track;
     audio.pause();
     const playlist = queueRef.current?.playlist;
     setState((prev) => ({ ...prev, currentTrack: track, currentTime: 0, isLoading: true }));
@@ -176,12 +198,23 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
 
   const playTrack = (track: ApiTrack) => {
     queueRef.current = null;
+    setShuffle(false);
+    if (repeatRef.current === "playlist") {
+      repeatRef.current = "off";
+      setRepeat("off");
+    }
     startTrack(track);
   };
 
   const playPlaylist = (tracks: ApiTrack[], playlistId: number) => {
     if (!tracks.length) return;
-    queueRef.current = { tracks, index: 0, playlist: { id: playlistId, sessionId: crypto.randomUUID() } };
+    queueRef.current = {
+      tracks: [...tracks],
+      original: [...tracks],
+      index: 0,
+      playlist: { id: playlistId, sessionId: crypto.randomUUID() },
+    };
+    setShuffle(false);
     startTrack(tracks[0]);
   };
 
@@ -194,7 +227,12 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
   const resumeTrack = () => {
     if (audioRef.current) {
       if (audioRef.current.ended && state.currentTrack) {
-        pendingPlayRef.current = { trackId: state.currentTrack.id, eventId: crypto.randomUUID(), reported: false };
+        pendingPlayRef.current = {
+          trackId: state.currentTrack.id,
+          eventId: crypto.randomUUID(),
+          reported: false,
+          playlist: queueRef.current?.playlist,
+        };
       }
       const audio = audioRef.current;
       const request = startRequestRef.current;
@@ -233,8 +271,55 @@ export function MusicPlayerProvider({ children }: MusicPlayerProviderProps) {
     setState((prev) => ({ ...prev, volume }));
   };
 
+  const previousTrack = () => {
+    const queue = queueRef.current;
+    if (!queue || (!queue.index && repeatRef.current !== "playlist")) return;
+    queue.index = (queue.index - 1 + queue.tracks.length) % queue.tracks.length;
+    startTrack(queue.tracks[queue.index]);
+  };
+
+  const nextTrack = () => {
+    const queue = queueRef.current;
+    if (!queue || (queue.index + 1 >= queue.tracks.length && repeatRef.current !== "playlist")) return;
+    queue.index = (queue.index + 1) % queue.tracks.length;
+    startTrack(queue.tracks[queue.index]);
+  };
+
+  const toggleShuffle = () => {
+    const queue = queueRef.current;
+    if (!queue) return;
+    const tail = queue.tracks.slice(queue.index + 1);
+    if (shuffle) {
+      const order = new Map(queue.original.map((track, index) => [track.id, index]));
+      tail.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    } else {
+      for (let index = tail.length - 1; index > 0; index--) {
+        const other = Math.floor(Math.random() * (index + 1));
+        [tail[index], tail[other]] = [tail[other], tail[index]];
+      }
+    }
+    queue.tracks = [...queue.tracks.slice(0, queue.index + 1), ...tail];
+    setShuffle(!shuffle);
+  };
+
+  const cycleRepeat = () => {
+    const next = repeat === "off" ? (queueRef.current ? "playlist" : "track") : repeat === "playlist" ? "track" : "off";
+    repeatRef.current = next;
+    setRepeat(next);
+  };
+  const queue = queueRef.current;
+
   const contextValue: MusicPlayerContextType = {
     ...state,
+    shuffle,
+    repeat,
+    hasQueue: !!queue,
+    canPrevious: !!queue && (queue.index > 0 || repeat === "playlist"),
+    canNext: !!queue && (queue.index + 1 < queue.tracks.length || repeat === "playlist"),
+    previousTrack,
+    nextTrack,
+    toggleShuffle,
+    cycleRepeat,
     playTrack,
     playPlaylist,
     pauseTrack,

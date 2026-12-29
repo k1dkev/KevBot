@@ -11,8 +11,26 @@ function fmtTime(seconds: number): string {
 }
 
 export function PlayBar() {
-  const { currentTrack, isPlaying, currentTime, duration, volume, isLoading, togglePlayPause, seekTo, setVolume } =
-    useMusicPlayer();
+  const {
+    currentTrack,
+    isPlaying,
+    currentTime,
+    duration,
+    volume,
+    isLoading,
+    togglePlayPause,
+    seekTo,
+    setVolume,
+    shuffle,
+    repeat,
+    canPrevious,
+    canNext,
+    hasQueue,
+    previousTrack,
+    nextTrack,
+    toggleShuffle,
+    cycleRepeat,
+  } = useMusicPlayer();
   const seekDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const seekTime = Number.isFinite(currentTime) ? Math.max(0, Math.min(currentTime, seekDuration)) : 0;
   const pct = seekDuration > 0 ? (seekTime / seekDuration) * 100 : 0;
@@ -33,16 +51,25 @@ export function PlayBar() {
         <div className="kb-player-btns">
           <button
             type="button"
-            className="kb-ctrl-btn"
-            disabled
-            title="Shuffle unavailable"
-            aria-label="Shuffle unavailable"
+            className={`kb-ctrl-btn${shuffle ? " kb-ctrl-active" : ""}`}
+            disabled={!hasQueue || isLoading}
+            onClick={toggleShuffle}
+            aria-pressed={shuffle}
+            title="Shuffle remaining tracks"
+            aria-label="Shuffle"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
             </svg>
           </button>
-          <button type="button" className="kb-ctrl-btn" disabled title="Previous" aria-label="Previous">
+          <button
+            type="button"
+            className="kb-ctrl-btn"
+            disabled={!canPrevious || isLoading}
+            onClick={previousTrack}
+            title="Previous"
+            aria-label="Previous"
+          >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
             </svg>
@@ -67,23 +94,33 @@ export function PlayBar() {
               </svg>
             )}
           </button>
-          <button type="button" className="kb-ctrl-btn" disabled title="Next" aria-label="Next">
+          <button
+            type="button"
+            className="kb-ctrl-btn"
+            disabled={!canNext || isLoading}
+            onClick={nextTrack}
+            title="Next"
+            aria-label="Next"
+          >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6z" />
             </svg>
           </button>
           <button
             type="button"
-            className="kb-ctrl-btn"
-            disabled
-            title="Repeat unavailable"
-            aria-label="Repeat unavailable"
+            className={`kb-ctrl-btn${repeat !== "off" ? " kb-ctrl-active" : ""}`}
+            disabled={!currentTrack || isLoading}
+            onClick={cycleRepeat}
+            aria-pressed={repeat !== "off"}
+            title={`Repeat: ${repeat}`}
+            aria-label={`Repeat: ${repeat}`}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M17 1l4 4-4 4" />
               <path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4" />
               <path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>
+            {repeat === "track" && <span aria-hidden="true">1</span>}
           </button>
         </div>
         <div className="kb-player-progress">
