@@ -51,10 +51,11 @@ and no bot database/GCS credentials. They do not establish runtime completion.
 [#157](https://github.com/k1dkev/KevBot/issues/157) owns the API actor/policy work
 and matching public API docs; #158–#163 cover the remaining adapters/acceptance.
 
-Some read and search routes currently permit anonymous access; playback reports
-require authentication. Reconciling read access, deleted-content visibility and
-intended public access remains #145. Route/schema code is the observed baseline; this
-architecture does not choose a new security policy or duplicate endpoint tables.
+Library reads, search, downloads, streams, and playback reports require an
+authenticated user or delegated bot actor. Browser streaming accepts the
+short-lived access JWT in an HttpOnly cookie; other library operations use a
+bearer token. Login and API documentation remain publicly accessible. Route
+code remains the source of truth for authorization and deleted-content access.
 
 ## Audio and persistence flow
 
@@ -74,8 +75,8 @@ Do not interpret that sequence as guaranteed atomic database/object cleanup.
 Streaming reads the ID-addressed normalized object and supports HTTP ranges.
 Started playback is reported through one idempotent `/v1/plays/events` write;
 it records track history and any playlist selection atomically. A browser may
-use its session token, the bot uses a delegated actor, and anonymous events are
-kept in history but excluded from aggregates. Streaming alone is not evidence
+use its session token and the bot uses a delegated actor. New anonymous
+reports are rejected; historical anonymous events remain excluded from aggregates. Streaming alone is not evidence
 that playback started; the API trusts the caller's report and cannot prove
 audio was audible.
 

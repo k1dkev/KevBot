@@ -64,14 +64,22 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (url.pathname === "/health") return json({ ok: true });
-  if (url.pathname === "/v1/auth/refresh" || url.pathname === "/v1/auth/discord-exchange")
+  if (
+    (url.pathname === "/v1/users/1" || url.pathname === "/v1/playlists/10") &&
+    req.headers.authorization !== `Bearer ${token}`
+  )
+    return json({ error: "Unauthorized" }, 401);
+  if (url.pathname === "/v1/auth/refresh" || url.pathname === "/v1/auth/discord-exchange") {
+    res.setHeader("Set-Cookie", "kevbot_stream_access=fixture; Path=/v1/tracks; HttpOnly; SameSite=Lax");
     return json({ access_token: token, expires_in: 3600, token_type: "Bearer", user: { id: 1 } });
+  }
   if (url.pathname === "/v1/auth/me") return json({ user, role: "user", session_id: "fixture" });
   if (url.pathname === "/v1/auth/logout") {
     res.writeHead(204);
     return res.end();
   }
   if (/^\/v1\/tracks\/\d+\/stream$/.test(url.pathname)) {
+    if (!req.headers.cookie?.includes("kevbot_stream_access=fixture")) return json({ error: "Unauthorized" }, 401);
     const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
     const start = range ? Number(range[1]) : 0;
     const end = range?.[2] ? Math.min(Number(range[2]), audio.length - 1) : audio.length - 1;

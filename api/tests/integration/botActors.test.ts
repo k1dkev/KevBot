@@ -134,7 +134,10 @@ describe("shared playlist policy", () => {
       .auth(owner, { type: "bearer" })
       .send({})
       .expect(200);
-    const restored = await request(app).get(`/v1/playlists/${playlist.id}/tracks`).expect(200);
+    const restored = await request(app)
+      .get(`/v1/playlists/${playlist.id}/tracks`)
+      .auth(owner, { type: "bearer" })
+      .expect(200);
     expect(restored.body.some((track: { id: number }) => track.id === 40)).toBe(true);
     await request(app)
       .delete(`/v1/playlists/${playlist.id}/tracks`)

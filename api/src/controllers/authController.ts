@@ -6,6 +6,7 @@ import { Config } from "../config/config";
 import { UsersService } from "../services/usersService";
 import Boom from "@hapi/boom";
 import { getAuthenticatedUser } from "../utils/getAuthenticatedUser";
+import { clearStreamCookie, setStreamCookie } from "../utils/streamCookie";
 
 function readCookie(req: Request, name: string): string | undefined {
   const header = req.headers["cookie"];
@@ -36,6 +37,7 @@ export function authControllerFactory(config: Config, authService: AuthService, 
     // TODO(discord-auth): Either use sameSite=none or
     // put api on subdomain=api.kevbot.com and set domain=kevbot.com, so that frontend at kevbot.com will send cookies to api.kevbot.com
     // TODO(discord-auth): I think only maxAge is needed here.
+    setStreamCookie(res, config, grant.accessToken);
     res
       .cookie(cookieName, grant.session.id, {
         httpOnly: true,
@@ -64,6 +66,7 @@ export function authControllerFactory(config: Config, authService: AuthService, 
 
     // TODO(discord-auth): verify origin/referer
 
+    setStreamCookie(res, config, grant.accessToken);
     res.cookie(cookieName, grant.session.id, {
       httpOnly: true,
       secure: secureCookies,
@@ -95,6 +98,7 @@ export function authControllerFactory(config: Config, authService: AuthService, 
         }
       }
     }
+    clearStreamCookie(res, config);
     res.clearCookie(cookieName, {
       httpOnly: true,
       secure: secureCookies,

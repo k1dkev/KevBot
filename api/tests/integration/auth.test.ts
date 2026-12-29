@@ -58,6 +58,52 @@ afterAll(async () => {
   await db.destroy();
 });
 
+describe("private library reads", () => {
+  it.each([
+    "/v1/tracks",
+    "/v1/tracks/23",
+    "/v1/tracks/23/download",
+    "/v1/tracks/23/stream",
+    "/v1/playlists",
+    "/v1/playlists/55",
+    "/v1/playlists/55/tracks",
+    "/v1/users",
+    "/v1/users/1",
+    "/v1/users/1/greeting",
+    "/v1/users/1/farewell",
+    "/v1/search",
+    "/v1/library/pools?source=all_tracks",
+    "/v1/library/pools/random?source=all_tracks",
+  ])("rejects anonymous access to %s", async (url) => {
+    await request(app).get(url).expect(401);
+  });
+
+  it("allows a delegated bot bearer token to access the stream route", async () => {
+    const bot = await request(app).post("/v1/bot/auth").set("x-bot-key", BOT_AUTH_KEY).expect(200);
+    const actor = await request(app)
+      .post("/v1/bot/actors/resolve")
+      .auth(bot.body.access_token, { type: "bearer" })
+      .send({ discord_id: "123711472041781240" })
+      .expect(200);
+    await request(app).get("/v1/tracks/999999/stream").auth(actor.body.access_token, { type: "bearer" }).expect(404);
+    await request(app).get("/v1/tracks/999999/stream").auth(bot.body.access_token, { type: "bearer" }).expect(403);
+  });
+
+  it("uses the access cookie only for streaming and clears it on logout", async () => {
+    const session = await createDevSession();
+    const refresh = extractCookie(session, config.authRefreshCookieName)!;
+    const refreshed = await request(app).post("/v1/auth/refresh").set("Cookie", refresh).expect(200);
+    const stream = extractCookie(refreshed, "kevbot_stream_access")!;
+    expect(stream).toMatch(/HttpOnly/i);
+    expect(stream).toMatch(/Path=\/v1\/tracks/i);
+    await request(app).get("/v1/tracks/999999/stream").set("Cookie", stream).expect(404);
+    await request(app).get("/v1/tracks").set("Cookie", stream).expect(401);
+    await request(app).get("/v1/tracks/999999/stream").set("Cookie", "kevbot_stream_access=invalid").expect(401);
+    const logout = await request(app).post("/v1/auth/logout").set("Cookie", refresh).expect(204);
+    expect(extractCookie(logout, "kevbot_stream_access")).toMatch(/Expires=Thu, 01 Jan 1970/i);
+  });
+});
+
 describe("GET /v1/auth/me", () => {
   it("returns the authenticated user when provided a valid token", async () => {
     const sessionResponse = await createDevSession();

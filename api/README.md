@@ -16,11 +16,21 @@ development also allows `http://localhost:3000`. The Compose API service
 passes this optional setting through; leave it empty if no additional browser
 origin is needed.
 
+Library reads, downloads, and writes require an authenticated user or delegated
+bot actor. The browser obtains an HttpOnly `kevbot_stream_access` cookie when
+signing in or refreshing. Only `GET /v1/tracks/:id/stream` accepts this cookie;
+other library routes require a bearer token. The bot can use its bearer token
+for streams. The cookie uses `SameSite=Lax` and is Secure in production, so the
+frontend and API must be deployed on the same site with HTTPS; configure CORS
+for the exact frontend origin. Playback refreshes its access before starting,
+resuming, or seeking. Logout clears the stream cookie; an already copied JWT
+remains valid until expiry under the current token-verification policy.
+
 ## Library pools and playback events
 
 The API exposes typed list/random queries at `GET /v1/library/pools?source=...`
-and `GET /v1/library/pools/random?source=...`. Global reads retain the access
-behavior of existing routes; `my_uploads` requires an authenticated actor.
+and `GET /v1/library/pools/random?source=...`. All pool reads require an
+authenticated user or delegated bot actor.
 Lists return stable pages with total counts; `all_tracks`, playlists, and
 `my_uploads` can be fully paged. Ranked/history pools default to 25 and cap at
 100. Random selection evaluates the full eligible set for `all_tracks`, playlists,

@@ -1,27 +1,18 @@
+"use client";
+
+import { use } from "react";
 import { notFound } from "next/navigation";
-import { getServerApiUrl } from "@/lib/server-api-url";
-import { ApiUser } from "@/lib/types";
-import { ApiClientError, createApiClient } from "@kevbot/api-client";
+import { api } from "@/lib/api-browser-client";
+import { useAuthenticatedResource } from "@/lib/hooks/useAuthenticatedResource";
 import UserSearchClient from "./search-client";
 
-interface UserSearchPageProps {
-  params: Promise<{ id: string }>;
-}
+const loadUser = (id: string) => api.users.fetch(id);
 
-async function fetchUser(id: string): Promise<ApiUser> {
-  const api = createApiClient({ baseUrl: getServerApiUrl() });
-  try {
-    return await api.request<ApiUser>(`/v1/users/${encodeURIComponent(id)}`, { cache: "no-store" });
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 404) notFound();
-    throw new Error(`Failed to load user ${id}`);
-  } finally {
-    api.close();
-  }
-}
-
-export default async function UserSearchPage({ params }: UserSearchPageProps) {
-  const { id } = await params;
-  const user = await fetchUser(id);
+export default function UserSearchPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { value: user, error } = useAuthenticatedResource(id, loadUser);
+  if (error === "not_found") notFound();
+  if (error) return <p role="alert">Could not load this user.</p>;
+  if (!user) return <p>Loading user…</p>;
   return <UserSearchClient user={user} />;
 }

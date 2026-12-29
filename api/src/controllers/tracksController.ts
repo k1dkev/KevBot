@@ -56,6 +56,7 @@ export function tracksControllerFactory(config: Config, tracksService: TracksSer
 
     const setCommonHeadersHelper = (res: Response) => {
       res.setHeader("Content-Type", "audio/mpeg");
+      res.setHeader("Cache-Control", "private, no-store");
       res.setHeader("Content-Disposition", `inline; filename="${track.name}.mp3"`);
       res.setHeader("Accept-Ranges", "bytes");
     };

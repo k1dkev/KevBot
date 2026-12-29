@@ -233,16 +233,11 @@ library. Website login does not provision users.
 router.get("/protected", auth.requireAuth, controller.protectedRoute);
 ```
 
-### `optionalAuth`
+### `requireStreamAuth`
 
-**Purpose:** Parse auth context without enforcing it
-
-**Behavior:**
-
-- Attempts to verify token if present
-- Silently ignores invalid tokens
-- Allows requests to proceed as anonymous users
-- Useful for public endpoints with user-specific features
+The stream route accepts the user's access JWT from an HttpOnly stream cookie
+or a bearer token from the bot. Other library routes require bearer tokens and
+do not accept the stream cookie.
 
 ## Session Management
 

@@ -22,6 +22,7 @@ function app() {
 
 test("single-byte stream responses include an accurate range", async () => {
   const response = await request(app()).get("/tracks/1").set("Range", "bytes=0-0").expect(206);
+  expect(response.headers["cache-control"]).toBe("private, no-store");
   expect(response.headers["content-range"]).toBe("bytes 0-0/10");
   expect(response.headers["content-length"]).toBe("1");
   expect(response.body).toEqual(Buffer.from("0"));

@@ -1,3 +1,4 @@
+import { computeAccessToken } from "../../src/services/authService";
 import request from "supertest";
 import { appFactory } from "../../src/app";
 import { seedUsers } from "../seeds/seedUsers";
@@ -14,6 +15,8 @@ import { user_login } from "../seeds/seedUsers";
 
 let db: Kysely<Database>;
 let app: Express;
+let readToken: string;
+const getRead = (url: string) => request(app).get(url).auth(readToken, { type: "bearer" });
 
 beforeAll(async () => {
   // TODO: improve management of environment variables
@@ -28,6 +31,7 @@ beforeAll(async () => {
   process.env.DISCORD_OAUTH2_CLIENT_ID = "dummy";
   process.env.DISCORD_OAUTH2_CLIENT_SECRET = "dummy";
   const { config, secrets } = configFactory();
+  readToken = computeAccessToken(config, secrets, "user", 1).accessToken;
   const dummyTracksBucket = {} as Bucket;
   db = dbFactory(secrets.DB_CONNECTION_STRING);
   app = appFactory(config, secrets, db, dummyTracksBucket);
@@ -42,7 +46,7 @@ afterAll(async () => {
 
 describe("GET /v1/playlists", () => {
   it("should return 200 and a list of playlists.", async () => {
-    const res = await request(app).get("/v1/playlists");
+    const res = await getRead("/v1/playlists");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -65,7 +69,7 @@ describe("GET /v1/playlists", () => {
   });
 
   it("should return 200 and a list of filtered list of playlists based on name.", async () => {
-    const res = await request(app).get("/v1/playlists?name=bestclips");
+    const res = await getRead("/v1/playlists?name=bestclips");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -80,13 +84,13 @@ describe("GET /v1/playlists", () => {
   });
 
   it("should return empty list because include deleted is false", async () => {
-    const res = await request(app).get("/v1/playlists?name=deletedplaylist");
+    const res = await getRead("/v1/playlists?name=deletedplaylist");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
 
   it("should return a filtered list of playlists based on name and include deleted", async () => {
-    const res = await request(app).get("/v1/playlists?name=deletedplaylist&include_deleted=true");
+    const res = await getRead("/v1/playlists?name=deletedplaylist&include_deleted=true");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([
       {
@@ -101,13 +105,13 @@ describe("GET /v1/playlists", () => {
   });
 
   it("should return 200 and a empty list of playlists because playlist name does not exist.", async () => {
-    const res = await request(app).get("/v1/playlists?name=does_not_exist");
+    const res = await getRead("/v1/playlists?name=does_not_exist");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
   });
 
   it("returns error if invalid query parameter is provided", async () => {
-    const res = await request(app).get("/v1/playlists?dne=hello");
+    const res = await getRead("/v1/playlists?dne=hello");
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ statusCode: 400, error: "Bad Request", message: expect.any(String) });
     expect(res.body?.message).toMatch(/validation error.*dne/i);
@@ -117,12 +121,12 @@ describe("GET /v1/playlists", () => {
 describe("GET /v1/playlists/:id", () => {
   it("should enforce i32 id", async () => {
     await i32IdCheck(async (id: any) => {
-      return request(app).get(`/v1/playlists/${id}`);
+      return getRead(`/v1/playlists/${id}`);
     });
   });
 
   it("should return 200 and the playlist", async () => {
-    const res = await request(app).get("/v1/playlists/55");
+    const res = await getRead("/v1/playlists/55");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       id: 55,
@@ -135,7 +139,7 @@ describe("GET /v1/playlists/:id", () => {
   });
 
   it("returns not found if invalid playlist id is provided", async () => {
-    const res = await request(app).get("/v1/playlists/404");
+    const res = await getRead("/v1/playlists/404");
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ statusCode: 404, error: "Not Found", message: expect.any(String) });
     expect(res.body?.message).toMatch(/playlist not found/i);
@@ -549,14 +553,14 @@ describe("POST /v1/playlists/:id/tracks", () => {
 
 describe("GET /v1/playlists/:id/tracks", () => {
   it("should get tracks from playlist", async () => {
-    const res = await request(app).get("/v1/playlists/788/tracks").expect(200);
+    const res = await getRead("/v1/playlists/788/tracks").expect(200);
     expect(res.body).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: 23 }), expect.objectContaining({ id: 40 })]),
     );
   });
 
   it("should return error if playlist does not exist", async () => {
-    const res = await request(app).get("/v1/playlists/404/tracks").expect(404);
+    const res = await getRead("/v1/playlists/404/tracks").expect(404);
     expect(res.body).toEqual({ statusCode: 404, error: "Not Found", message: expect.any(String) });
     expect(res.body?.message).toMatch(/Playlist not found/i);
   });

@@ -1,29 +1,19 @@
+"use client";
+
+import { use } from "react";
 import { notFound } from "next/navigation";
-import { getServerApiUrl } from "@/lib/server-api-url";
-import { ApiPlaylist } from "@/lib/types";
-import { ApiClientError, createApiClient } from "@kevbot/api-client";
+import { api } from "@/lib/api-browser-client";
+import { useAuthenticatedResource } from "@/lib/hooks/useAuthenticatedResource";
 import PlaylistPageClient from "./playlist-page-client";
 
-interface PlaylistPageProps {
-  params: Promise<{ id: string }>;
-}
+const loadPlaylist = (id: string) => api.playlists.get(id);
 
-async function fetchPlaylist(id: string): Promise<ApiPlaylist> {
-  const api = createApiClient({ baseUrl: getServerApiUrl() });
-  try {
-    return await api.request<ApiPlaylist>(`/v1/playlists/${encodeURIComponent(id)}`, { cache: "no-store" });
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 404) notFound();
-    throw new Error(`Failed to load playlist ${id}`);
-  } finally {
-    api.close();
-  }
-}
-
-export default async function PlaylistPage({ params }: PlaylistPageProps) {
-  const { id } = await params;
-  const playlist = await fetchPlaylist(id);
-
+export default function PlaylistPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { value: playlist, error } = useAuthenticatedResource(id, loadPlaylist);
+  if (error === "not_found") notFound();
+  if (error) return <p role="alert">Could not load this playlist.</p>;
+  if (!playlist) return <p>Loading playlist…</p>;
   return (
     <div className="kb-view">
       <PlaylistPageClient playlist={playlist} />
