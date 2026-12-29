@@ -21,6 +21,7 @@ from urllib.request import Request, urlopen
 import uuid
 import zipfile
 
+from gcs_seeds import download_seed, list_seeds, publish_seed
 from local_docker import check_docker_is_local
 from seed_inputs import SeedInputError, archive_files, sha256
 
@@ -674,6 +675,14 @@ def main():
     modes = create_parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--empty", action="store_true")
     modes.add_argument("--seed", nargs=2, metavar=("SQL", "ZIP"))
+    modes.add_argument("--gcs", metavar="SEED_URI")
+    seed_list = subs.add_parser("seeds")
+    seed_list.add_argument("bucket")
+    seed_publish = subs.add_parser("publish-seed")
+    seed_publish.add_argument("bucket")
+    seed_publish.add_argument("name")
+    seed_publish.add_argument("sql")
+    seed_publish.add_argument("zip")
     subs.add_parser("list")
     use_parser = subs.add_parser("use")
     use_parser.add_argument("name")
@@ -690,6 +699,9 @@ def main():
 
   create <name> --empty           Create an empty dataset
   create <name> --seed <sql> <zip>  Create a dataset from v1 seed files
+  create <name> --gcs <seed-uri>  Create a dataset from a GCS seed
+  seeds <bucket-uri>              List published GCS seeds
+  publish-seed <bucket-uri> <name> <sql> <zip>  Publish a v1 seed
   list                            List datasets in this Docker context
   use <name>                      Select a dataset for this worktree
   migrate                         Explicitly migrate the selected dataset
@@ -698,6 +710,12 @@ def main():
 Use 'just up', 'just down', 'just status', and 'just logs' for the selected dataset.""")
         return
     args = parser.parse_args()
+    if args.command == "seeds":
+        list_seeds(args.bucket)
+        return
+    if args.command == "publish-seed":
+        publish_seed(args.bucket, args.name, args.sql, args.zip)
+        return
     engine_id, context = local_engine()
     print(f"Docker context: {context}", flush=True)
     if args.command == "logs":
@@ -709,7 +727,14 @@ Use 'just up', 'just down', 'just status', and 'just logs' for the selected data
         return
     with locked():
         if args.command == "create":
-            create(args.name, *(args.seed or (None, None)), engine_id)
+            if args.gcs:
+                with tempfile.TemporaryDirectory(
+                    prefix="kevbot-download-"
+                ) as directory:
+                    sql, audio = download_seed(args.gcs, directory)
+                    create(args.name, sql, audio, engine_id)
+            else:
+                create(args.name, *(args.seed or (None, None)), engine_id)
         elif args.command == "list":
             try:
                 selected = json.loads(selection_path().read_text())
