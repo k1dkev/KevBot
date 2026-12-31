@@ -73,7 +73,10 @@ export default function ManageTracksPage() {
     <main className="space-y-4 p-4">
       <h1 className="text-2xl font-semibold">Manage tracks</h1>
       <p>Track names use lowercase letters and numbers, up to 15 characters.</p>
-      <p>Owners can manage their tracks; moderators can rename or delete other tracks. Only owners can restore them.</p>
+      <p>
+        Owners can manage their tracks; moderators can rename or delete other tracks. Owners and admins can restore
+        them.
+      </p>
       <div className="flex gap-4">
         <label>
           <input

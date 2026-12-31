@@ -93,12 +93,38 @@ describe("fixed authorization roles", () => {
       .send({ name: "modrenamed" })
       .expect(200);
     await request(app).delete(`/v1/tracks/${insertId}`).auth(moderatorToken, { type: "bearer" }).expect(200);
+    await request(app)
+      .patch(`/v1/tracks/${insertId}/restore`)
+      .auth(moderatorToken, { type: "bearer" })
+      .send({})
+      .expect(403);
+    await request(app)
+      .patch(`/v1/tracks/${insertId}/restore`)
+      .auth(ordinaryBotActorToken, { type: "bearer" })
+      .send({})
+      .expect(403);
+    await request(app).patch(`/v1/tracks/${insertId}/restore`).auth(userToken, { type: "bearer" }).send({}).expect(200);
     await request(app).get("/v1/admin/users").auth(moderatorToken, { type: "bearer" }).expect(403);
   });
 
   it("bootstraps once, supports admin role assignment, and never trusts a stale JWT role", async () => {
     expect(await bootstrapInitialAdmin(db, ownerDiscordId)).toEqual({ status: "completed", userId: 1 });
     expect(await bootstrapInitialAdmin(db, ownerDiscordId)).toEqual({ status: "already_completed" });
+
+    const deletedTrack = await db
+      .insertInto("tracks")
+      .values({ name: "restoreadmin", duration: 2, user_id: 1337 })
+      .executeTakeFirstOrThrow();
+    await request(app)
+      .delete(`/v1/tracks/${deletedTrack.insertId}`)
+      .auth(moderatorToken, { type: "bearer" })
+      .expect(200);
+    const restored = await request(app)
+      .patch(`/v1/tracks/${deletedTrack.insertId}/restore`)
+      .auth(userToken, { type: "bearer" })
+      .send({ name: "restoredbyadmin" })
+      .expect(200);
+    expect(restored.body).toMatchObject({ user_id: 1337, name: "restoredbyadmin", deleted_at: null });
 
     const users = await request(app).get("/v1/admin/users").auth(userToken, { type: "bearer" }).expect(200);
     expect(users.body.find((user: { id: number }) => user.id === 1).authorization_role).toBe("admin");

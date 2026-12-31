@@ -138,7 +138,7 @@ export function tracksServiceFactory(db: KevbotDb, tracksBucket: Bucket, authori
 
   const restoreTrack = async (id: number, req_user_id: number, name?: string) => {
     const track = await getTrackById(id);
-    if (track.user_id !== req_user_id) throw Boom.forbidden("You do not have permission to modify this track.");
+    await trackPermissionCheck(track, req_user_id, "tracks.restore.any");
     await patchTrack(id, name ?? track.name, req_user_id);
     await db.updateTable("tracks").set({ deleted_at: null }).where("id", "=", id).execute();
     return await getTrackById(id);
