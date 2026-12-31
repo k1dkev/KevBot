@@ -961,6 +961,7 @@ paths:
   /tracks/{id}/restore:
     patch:
       summary: Restore a deleted track (optionally renaming it).
+      description: The track owner or an administrator can restore a track.
       security:
         - bearerAuth: []
       parameters:

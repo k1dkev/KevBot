@@ -8,6 +8,7 @@ export type AuthorizationRole = (typeof AUTHORIZATION_ROLES)[number];
 export const ABILITIES = [
   "tracks.rename.any",
   "tracks.delete.any",
+  "tracks.restore.any",
   "playlists.remove_tracks.any",
   "playlists.delete.any",
   "users.list",
@@ -21,6 +22,7 @@ const ROLE_ABILITIES: Record<AuthorizationRole, readonly Ability[]> = {
   admin: [
     "tracks.rename.any",
     "tracks.delete.any",
+    "tracks.restore.any",
     "playlists.remove_tracks.any",
     "playlists.delete.any",
     "users.list",
